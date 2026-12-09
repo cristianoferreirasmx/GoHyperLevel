@@ -33,17 +33,30 @@ Move-Item $archiveFolder.FullName $src
 Remove-Item $zip -Force
 Push-Location $src
 try {
+function Invoke-NpmCommand {
+  param([Parameter(Mandatory=$true)][string]$Arguments)
+  $stdout = Join-Path $env:TEMP ("polcrm-npm-out-" + [guid]::NewGuid().ToString('N') + ".txt")
+  $stderr = Join-Path $env:TEMP ("polcrm-npm-err-" + [guid]::NewGuid().ToString('N') + ".txt")
+  try {
+    $process = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d','/c',"npm.cmd $Arguments") -WorkingDirectory $src -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    if (Test-Path $stdout) { Get-Content $stdout | ForEach-Object { Write-Host $_ } }
+    if (Test-Path $stderr) { Get-Content $stderr | ForEach-Object { Write-Host $_ -ForegroundColor DarkYellow } }
+    if ($process.ExitCode -ne 0) { throw "npm $Arguments terminou com codigo $($process.ExitCode)." }
+  }
+  finally {
+    Remove-Item $stdout,$stderr -Force -ErrorAction SilentlyContinue
+  }
+}
+
   # Force npm lifecycle scripts to use cmd.exe, never the blocked npm.ps1 PowerShell shim.
   $env:npm_config_script_shell = "$env:SystemRoot\System32\cmd.exe"
   Write-Host 'Instalando dependencias travadas pelo package-lock.json...'
-  & npm.cmd ci
-  if ($LASTEXITCODE -ne 0) { throw 'npm ci falhou.' }
+  Invoke-NpmCommand -Arguments 'ci'
 
   $checks = @('typecheck','test','build','licenses','oss:check','i18n:check')
   foreach ($check in $checks) {
     Write-Host "Executando npm run $check ..."
-    & npm.cmd run $check
-    if ($LASTEXITCODE -ne 0) { throw "Falha em npm run $check. Consulte a saida acima." }
+    Invoke-NpmCommand -Arguments "run $check"
   }
 
   $adminEmail = Read-Host 'E-mail do administrador local (nao sera enviado a nenhum servico)'
@@ -70,7 +83,8 @@ try {
 
   Write-Host 'Iniciando servidor local em http://127.0.0.1:4700' -ForegroundColor Green
   Write-Host 'Apenas este computador pode acessar. Feche com Ctrl+C.' -ForegroundColor Yellow
-  & npm.cmd start
+  $server = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d','/c','npm.cmd start') -WorkingDirectory $src -Wait -PassThru -NoNewWindow
+  if ($server.ExitCode -ne 0) { throw "Servidor terminou com codigo $($server.ExitCode)." }
 }
 finally {
   Remove-Item Env:PGHL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
