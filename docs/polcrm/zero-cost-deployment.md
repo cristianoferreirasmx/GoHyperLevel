@@ -30,7 +30,7 @@ Therefore the upstream app is NOT deployable unchanged to Cloudflare Workers/Pag
 ### Stage A — local isolated homologation on existing hardware
 Use the user's existing computer as the temporary Node host:
 - Node.js 22.13+ and npm; Docker is optional (native Node is sufficient for a first smoke test).
-- Clone this fork and install from its lockfile using `npm ci`.
+- Use the included Windows bootstrap `scripts/polcrm-local-staging.ps1` (or follow the manual steps below). It downloads the public fork archive, checks Node.js, installs from the lockfile, runs the quality gates, prompts for a local admin account, and starts the service bound only to `127.0.0.1:4700`. It never imports production data or exposes the service publicly.\n- The script is a helper, not proof of execution. The user must run it on the existing PC because this assistant cannot install software on that local machine.
 - Use a separate local data directory, separate admin credentials, and fake records only.
 - Bind the app to localhost; do not expose the admin/API directly to the public internet.
 - Run `npm run typecheck`, `npm test`, `npm run build`, `npm run licenses`, `npm run oss:check`, `npm run i18n:check`.
