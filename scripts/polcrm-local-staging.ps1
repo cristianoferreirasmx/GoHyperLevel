@@ -35,7 +35,6 @@ Push-Location $src
 try {
   # Force npm lifecycle scripts to use cmd.exe, never the blocked npm.ps1 PowerShell shim.
   $env:npm_config_script_shell = "$env:SystemRoot\System32\cmd.exe"
-  $env:npm_config_script_shell = $env:npm_config_script_shell.Replace('\\','\')
   Write-Host 'Instalando dependencias travadas pelo package-lock.json...'
   & npm.cmd ci
   if ($LASTEXITCODE -ne 0) { throw 'npm ci falhou.' }
