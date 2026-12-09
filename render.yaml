@@ -1,17 +1,19 @@
-# Render Blueprint – "New → Blueprint" with this repository. A persistent disk needs a paid instance type.
-# After the first deploy: set PGHL_BASE_URL to the service URL (or your custom domain) and redeploy.
+# POLCRM IA – isolated homologation on Render.
+# Create via Render Dashboard → New → Blueprint → select this fork.
+# This service MUST remain separate from the legacy POLCRM/Vercel deployment.
+# Persistent disk is required: SQLite is single-instance and stateful.
 services:
   - type: web
-    name: gohigh
+    name: polcrm-ia-staging
     runtime: docker
     plan: starter
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
-    numInstances: 1 # SQLite: exactly one instance
+    numInstances: 1
     disk:
-      name: gohigh-data
+      name: polcrm-ia-staging-data
       mountPath: /data
-      sizeGB: 5
+      sizeGB: 10
     envVars:
       - key: PGHL_BASE_URL
         sync: false
@@ -19,9 +21,15 @@ services:
         sync: false
       - key: PGHL_ADMIN_PASSWORD
         sync: false
+      - key: PGHL_COMPANY_NAME
+        value: POLCRM IA - Homologacao
       - key: PGHL_SECRET
         generateValue: true
       - key: PGHL_TIMEZONE
-        value: Europe/Berlin
+        value: America/Sao_Paulo
+      - key: PGHL_BACKUPS
+        value: "1"
+      - key: PGHL_BACKUP_KEEP
+        value: "14"
       - key: PORT
         value: "4700"
