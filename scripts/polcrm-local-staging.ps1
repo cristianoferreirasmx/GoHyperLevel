@@ -63,8 +63,6 @@ try {
   $env:PGHL_TIMEZONE = 'America/Sao_Paulo'
   $env:PGHL_BACKUPS = '1'
   $env:PGHL_BACKUP_KEEP = '14'
-  Remove-Item Env:PGHL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
-  $env:PGHL_ADMIN_PASSWORD = $adminPassword
   $adminPassword = $null
 
   Write-Host 'Iniciando servidor local em http://127.0.0.1:4700' -ForegroundColor Green
