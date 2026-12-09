@@ -22,6 +22,7 @@ if (($major -lt 22) -or (($major -eq 22) -and ($minor -lt 13))) {
   throw "Versao Node.js $nodeVersion. Necessario Node.js 22.13 ou superior."
 }
 if (Test-Path $src) { Remove-Item $src -Recurse -Force }
+Get-ChildItem $root -Directory -Filter 'GoHyperLevel-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 New-Item -ItemType Directory -Force -Path $root,$data | Out-Null
 Write-Host 'Baixando o codigo publico do fork...'
 Invoke-WebRequest -Uri $repo -OutFile $zip
