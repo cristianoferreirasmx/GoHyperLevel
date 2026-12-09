@@ -2,7 +2,7 @@
 # Downloads the public fork, verifies Node.js 22.13+, installs locked dependencies,
 # runs upstream quality gates, and starts an isolated localhost-only instance.
 $ErrorActionPreference = 'Stop'
-$repo = 'https://github.com/cristianoferreirasmx/GoHyperLevel/archive/refs/heads/main.zip'
+$repo = 'https://github.com/cristianoferreirasmx/GoHyperLevel/archive/refs/heads/feat/zero-cost-cloudflare-path.zip'
 $root = Join-Path $env:LOCALAPPDATA 'POLCRM-IA\homologacao'
 $src = Join-Path $root 'source'
 $data = Join-Path $root 'data'
@@ -12,8 +12,8 @@ Write-Host 'POLCRM IA - homologacao local sem custos' -ForegroundColor Cyan
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
   throw 'Node.js nao encontrado. Instale Node.js 22.13 ou superior (LTS) e execute novamente.'
 }
-if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-  throw 'npm nao encontrado. Reinstale Node.js LTS incluindo npm.'
+if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+  throw 'npm.cmd nao encontrado. Reinstale Node.js LTS incluindo npm.'
 }
 $nodeVersion = (node -p "process.versions.node").Trim()
 $major = [int]($nodeVersion.Split('.')[0])
@@ -34,13 +34,13 @@ Remove-Item $zip -Force
 Push-Location $src
 try {
   Write-Host 'Instalando dependencias travadas pelo package-lock.json...'
-  npm ci
+  & npm.cmd ci
   if ($LASTEXITCODE -ne 0) { throw 'npm ci falhou.' }
 
   $checks = @('typecheck','test','build','licenses','oss:check','i18n:check')
   foreach ($check in $checks) {
     Write-Host "Executando npm run $check ..."
-    npm run $check
+    & npm.cmd run $check
     if ($LASTEXITCODE -ne 0) { throw "Falha em npm run $check. Consulte a saida acima." }
   }
 
@@ -68,7 +68,7 @@ try {
 
   Write-Host 'Iniciando servidor local em http://127.0.0.1:4700' -ForegroundColor Green
   Write-Host 'Apenas este computador pode acessar. Feche com Ctrl+C.' -ForegroundColor Yellow
-  npm start
+  & npm.cmd start
 }
 finally {
   Remove-Item Env:PGHL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
