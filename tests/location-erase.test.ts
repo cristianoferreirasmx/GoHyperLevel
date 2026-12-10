@@ -54,6 +54,17 @@ describe('deleting a sub-account', () => {
     seedCreatorRows(t.app, loc, r.ids, 'Zorblax');
     seedTelephonyRows(t.app, loc, r.ids, 'Zorblax');
     recordings(loc, 'zorblax');
+    // The shared security fixture does not create HR files; create one here so this test
+    // actually exercises deletion of the hr-docs directory and its tenant-scoped database row.
+    const employee = await t.api.post('/api/hr/employees', { first_name: 'Zora', last_name: 'Zorblax', email: 'zora@zorblax.example' });
+    expect(employee.status, JSON.stringify(employee.data)).toBe(200);
+    const hrDocument = await t.api.post(`/api/hr/employees/${employee.data.id}/documents`, {
+      name: 'Arbeitsvertrag.txt',
+      data: 'data:text/plain;base64,eA==',
+      category: 'vertrag',
+      visibility: 'hr',
+    });
+    expect(hrDocument.status, JSON.stringify(hrDocument.data)).toBe(200);
     const cert = t.app.db.get<{ id: string }>('SELECT id FROM certificates WHERE location_id = ?', loc)!;
     expect((await fetch(`${t.base}/zertifikat/${cert.id}/pdf`)).status).toBe(200);
     const theirs = files().filter((f) => !before.includes(f));
