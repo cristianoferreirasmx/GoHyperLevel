@@ -218,11 +218,20 @@ export function parseCookies(header: string | undefined): Record<string, string>
 export async function readBodyBuffer(req: IncomingMessage, limit = 10 * 1024 * 1024): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
+  let tooLarge = false;
   for await (const c of req) {
+    // Drain the remainder without retaining it. Closing the socket as soon as the limit is crossed
+    // resets fetch clients that are still uploading and hides the intended 413 response.
+    if (tooLarge) continue;
     size += (c as Buffer).length;
-    if (size > limit) throw new HttpError(413, 'Anfrage zu groß');
+    if (size > limit) {
+      tooLarge = true;
+      chunks.length = 0;
+      continue;
+    }
     chunks.push(c as Buffer);
   }
+  if (tooLarge) throw new HttpError(413, 'Anfrage zu groß');
   return Buffer.concat(chunks);
 }
 
