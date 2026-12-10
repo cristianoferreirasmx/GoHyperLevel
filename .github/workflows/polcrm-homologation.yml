@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: polcrm-homologation-${{ github.ref }}
   cancel-in-progress: true
