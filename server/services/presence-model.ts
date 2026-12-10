@@ -90,7 +90,7 @@ export const PRESENCE_ROUTES: Record<string, PresenceRoute> = {
   contacts: { area: 'contacts' },
   companies: { area: 'contacts' },
   objects: { area: 'contacts' },
-  tasks: { area: 'contacts' },
+  tasks: { area: 'tasks' },
   pm: { area: 'contacts' },
   time: { area: 'contacts' },
   'lead-scoring': { area: 'contacts' },
