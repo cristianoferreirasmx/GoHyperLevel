@@ -207,7 +207,7 @@ export async function runJob(cfg, jobIn, opts = {}) {
   };
   try {
     await new Promise((resolve) => {
-      const child = spawn(bin, args, { cwd: dir, env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+      const child = spawn(bin, args, { cwd: dir, env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'], shell: process.platform === 'win32' && !Array.isArray(opts.bin) });
       const timer = setTimeout(() => {
         error = 'Zeitlimit erreicht.';
         child.kill('SIGTERM');
