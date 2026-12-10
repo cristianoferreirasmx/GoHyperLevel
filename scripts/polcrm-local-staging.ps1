@@ -1,12 +1,12 @@
 # POLCRM IA - local zero-cost homologation bootstrap (Windows PowerShell 5.1+)
-# Downloads the public fork, verifies Node.js 22.13+, installs locked dependencies,
+# Clones the public fork with Git metadata, verifies Node.js 22.13+, installs locked dependencies,
 # runs upstream quality gates, and starts an isolated localhost-only instance.
 $ErrorActionPreference = 'Stop'
-$repo = 'https://github.com/cristianoferreirasmx/GoHyperLevel/archive/refs/heads/feat/zero-cost-cloudflare-path.zip'
+$repo = 'https://github.com/cristianoferreirasmx/GoHyperLevel.git'
+$branch = 'feat/zero-cost-cloudflare-path'
 $root = Join-Path $env:LOCALAPPDATA 'POLCRM-IA\homologacao'
 $src = Join-Path $root 'source'
 $data = Join-Path $root 'data'
-$zip = Join-Path $root 'source.zip'
 
 Write-Host 'POLCRM IA - homologacao local sem custos' -ForegroundColor Cyan
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
@@ -15,6 +15,9 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
   throw 'npm.cmd nao encontrado. Reinstale Node.js LTS incluindo npm.'
 }
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+  throw 'Git nao encontrado. Instale Git for Windows e execute novamente.'
+}
 $nodeVersion = (node -p "process.versions.node").Trim()
 $major = [int]($nodeVersion.Split('.')[0])
 $minor = [int]($nodeVersion.Split('.')[1])
@@ -22,15 +25,12 @@ if (($major -lt 22) -or (($major -eq 22) -and ($minor -lt 13))) {
   throw "Versao Node.js $nodeVersion. Necessario Node.js 22.13 ou superior."
 }
 if (Test-Path $src) { Remove-Item $src -Recurse -Force }
-Get-ChildItem $root -Directory -Filter 'GoHyperLevel-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 New-Item -ItemType Directory -Force -Path $root,$data | Out-Null
-Write-Host 'Baixando o codigo publico do fork...'
-Invoke-WebRequest -Uri $repo -OutFile $zip
-Expand-Archive -Path $zip -DestinationPath $root -Force
-$archiveFolder = Get-ChildItem $root -Directory | Where-Object { $_.Name -like 'GoHyperLevel-*' } | Select-Object -First 1
-if (-not $archiveFolder) { throw 'Nao foi possivel localizar o codigo extraido.' }
-Move-Item $archiveFolder.FullName $src
-Remove-Item $zip -Force
+Write-Host 'Clonando o codigo publico do fork com historico Git...'
+& git clone --depth 1 --single-branch --branch $branch $repo $src
+if ($LASTEXITCODE -ne 0) { throw "git clone terminou com codigo $LASTEXITCODE." }
+& git -C $src rev-parse --is-inside-work-tree | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'O codigo foi baixado, mas o historico Git nao esta disponivel.' }
 Push-Location $src
 try {
 function Invoke-NpmCommand {
