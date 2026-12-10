@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { nextWeighted } from '../server/modules/wfx-crm.js';
 import { contactOf, newApp, readRun, results, runWorkflow, type T } from './wfx-helpers.js';
+import { pinClock, unpinClock } from './helpers.js';
 
 /** CRM and business steps end to end (no outside services: mail and SMS are "nur speichern" in tests). */
 
@@ -55,6 +56,9 @@ describe('deal, task, appointment', () => {
   });
 
   it('books, reschedules and cancels appointments', async () => {
+    // Keep the hard-coded December 2026 appointment dates in the future regardless of today's date.
+    pinClock('2026-11-30T12:00:00.000Z');
+    try {
     const cal = (await t.api.post('/api/calendars', { name: 'Erstgespräch', duration: 30 })).data;
     const status: string[] = [];
     t.app.events.on('appointment.status_changed', (e) => void status.push(e.data.status));
@@ -82,6 +86,9 @@ describe('deal, task, appointment', () => {
     const log = results(readRun(t, wf.id).log);
     expect(log[0]).toContain('Termin gebucht: 2026-12-01T13:00:00.000Z');
     expect(log[4]).toBe('Kein passender Termin');
+    } finally {
+      unpinClock();
+    }
   });
 });
 

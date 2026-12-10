@@ -163,7 +163,8 @@ export async function seedDealHistory(k: Kit, pipe: any, deals: DealRef[]) {
       const c = k.contact(Math.floor(k.rand() * 1000));
       const name = `${kind} – ${whoOf(c)}`;
       const roll = k.rand();
-      const status = roll < pWon ? 'won' : roll < pWon + pLost ? 'lost' : 'open';
+      // Every business should show at least two recent wins on its dashboard; random history alone can leave a small shop with none.
+      const status = m === 0 && j < 2 ? 'won' : roll < pWon ? 'won' : roll < pWon + pLost ? 'lost' : 'open';
       const stage = status === 'won' ? last : stages[Math.floor(k.rand() * (stages.length - 1))];
       const created = k.inDays(-back, int(k, 8, 16));
       const closed = status === 'open' ? null : new Date(Math.min(Date.parse(created) + int(k, 5, 40) * DAY, limit)).toISOString();

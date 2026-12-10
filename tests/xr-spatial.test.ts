@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PREF_DEFAULTS, THEME_IDS } from '../server/services/appearance-model';
@@ -13,6 +14,7 @@ import { collectFontRules, spatialFontRule, splitSelectors } from '../web/src/xr
 import { toggleTarget } from '../web/src/xr/spatial';
 
 const root = new URL('../', import.meta.url);
+const rootPath = fileURLToPath(root);
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
 const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -169,7 +171,7 @@ describe('type scale for text that sets its own small size', () => {
     let total = 0;
     let covered = 0;
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : f.endsWith('.css') ? [join(dir, f)] : []));
-    for (const f of walk(join(root.pathname, 'web/src')).filter((x) => !x.endsWith('spatial.css'))) {
+    for (const f of walk(join(rootPath, 'web/src')).filter((x) => !x.endsWith('spatial.css'))) {
       for (const m of stripComments(readFileSync(f, 'utf8')).matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
         const size = /(?:^|;)\s*font-size:\s*([\d.]+px)/.exec(m[2]);
         if (!size) continue;
@@ -339,7 +341,7 @@ describe('the Raum-Modus stylesheets', () => {
   it('shows what a pointer would only reveal: every hover-reveal in the app’s CSS is switched on here', () => {
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : f.endsWith('.css') ? [join(dir, f)] : []));
     const revealed = new Set<string>();
-    for (const f of walk(join(root.pathname, 'web/src')).filter((x) => !/xr\/(spatial|workspace|card)\.css$/.test(x))) {
+    for (const f of walk(join(rootPath, 'web/src')).filter((x) => !/xr\/(spatial|workspace|card)\.css$/.test(x))) {
       for (const m of stripComments(readFileSync(f, 'utf8')).matchAll(/([^{}]*:hover[^{}]*)\{([^{}]*)\}/g)) {
         if (!/(?:^|;)\s*(?:opacity:\s*1|display:\s*(?:flex|block|inline-flex|grid))\b/.test(m[2])) continue;
         // `.card:hover .tools { opacity: 1 }` reveals ".tools"; a selector without a descendant after :hover (the hovered thing itself) is a hover style, not a reveal

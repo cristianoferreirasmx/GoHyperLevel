@@ -463,7 +463,7 @@ async function handleRequest(app: App, req: IncomingMessage, res: ServerResponse
     if (rawLimit) ctx.rawBuffer = await readBodyBuffer(req, rawLimit);
     else if (!bodyless) ctx.rawBody = await readBody(req, bodyLimit(app, method, path, found.route.auth, req));
   } catch (e) {
-    // The rest of an oversized body is not read: close the connection after answering.
+    // Oversized bodies are drained without buffering so clients receive the 413 instead of a reset.
     if (e instanceof HttpError) return send(res, e.status, { error: e.message }, { connection: 'close' });
     throw e;
   }
