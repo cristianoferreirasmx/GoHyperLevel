@@ -18,6 +18,14 @@ if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
   throw 'Git nao encontrado. Instale Git for Windows e execute novamente.'
 }
+$gitCommand = (Get-Command git).Source
+$gitRoot = Split-Path (Split-Path $gitCommand -Parent) -Parent
+foreach ($candidate in @((Join-Path $gitRoot 'bin'),(Join-Path $gitRoot 'usr\bin'))) {
+  if (Test-Path (Join-Path $candidate 'bash.exe')) { $env:PATH = "$candidate;$env:PATH" }
+}
+if (-not (Get-Command bash -ErrorAction SilentlyContinue)) {
+  throw 'Git Bash nao encontrado. Reinstale Git for Windows incluindo Git Bash e execute novamente.'
+}
 $nodeVersion = (node -p "process.versions.node").Trim()
 $major = [int]($nodeVersion.Split('.')[0])
 $minor = [int]($nodeVersion.Split('.')[1])
