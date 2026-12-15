@@ -251,6 +251,7 @@ export const CATALOGS: { [L in Exclude<Locale, typeof SOURCE_LOCALE>]: Partial<R
     dashboard: () => import('./pt/dashboard'),
     contacts: () => import('./pt/contacts'),
     deals: () => import('./pt/deals'),
+    inbox: () => import('./pt/inbox'),
   },
 
 };
