@@ -27,6 +27,8 @@ export const LOCALES = {
 } as const;
 export type Locale = keyof typeof LOCALES;
 export const SOURCE_LOCALE = 'de' satisfies Locale;
+/** Locales still being translated; --todo reports their missing entries without failing release CI. */
+export const INCOMPLETE_LOCALES = ['pt'] as const;
 
 /**
  * Namespaces: the texts of a group of files (paths relative to web/src). `complete: true` means every text in those files
