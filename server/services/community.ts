@@ -165,7 +165,7 @@ export function sniffImage(buf: Buffer): (typeof IMAGE_TYPES)[number] | null {
 export function decodeImage(dataUrl: string, maxBytes = MAX_IMAGE_BYTES): { mime: string; buf: Buffer; ext: string } {
   const raw = String(dataUrl ?? '');
   const comma = raw.indexOf(',');
-  const head = comma >= 0 ? raw.slice(0, comma).match(/^data:([\\w/+.-]+);base64$/i) : null;
+  const head = comma >= 0 ? raw.slice(0, comma).match(/^data:([\w/+.-]+);base64$/i) : null;
   if (!head) throw new Error('Bild konnte nicht gelesen werden');
   const encoded = raw.slice(comma + 1);
   if (!(IMAGE_TYPES as readonly string[]).includes(head[1])) throw new Error('Nur Bilder als PNG, JPG, GIF oder WebP');
