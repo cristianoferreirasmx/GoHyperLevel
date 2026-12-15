@@ -77,5 +77,8 @@
     "typescript": "^5.9.3",
     "vite": "^7.0.0",
     "vitest": "^3.2.0"
+  },
+  "overrides": {
+    "tinypool": "1.0.2"
   }
 }
