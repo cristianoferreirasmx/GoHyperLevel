@@ -288,17 +288,24 @@ export const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': '
 
 /** A screenshot as data URL → bytes. PNG, JPEG or WebP, at most 3 MB, and the bytes must match the type. */
 export function parseScreenshot(input: unknown, max = SCREENSHOT_MAX): { mime: string; buf: Buffer } {
-  const m = String(input ?? '').match(/^data:([\w/+.-]+);base64,([A-Za-z0-9+/=\s]+)$/);
-  if (!m) throw bad('Screenshot bitte als Bild (data:-URL)');
-  const mime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+  const raw = String(input ?? '');
+  const comma = raw.indexOf(',');
+  const head = comma >= 0 ? raw.slice(0, comma).match(/^data:([\\w/+.-]+);base64$/i) : null;
+  if (!head) throw bad('Screenshot bitte als Bild (data:-URL)');
+  const encoded = raw.slice(comma + 1);
+  const mime = head[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : head[1].toLowerCase();
   if (!MAGIC[mime]) throw bad('Screenshot nur als PNG, JPG oder WebP');
-  // Base64 is 4/3 of the bytes – refuse oversized input before decoding it.
-  if (m[2].length > Math.ceil((max * 4) / 3) + 8) throw bad(`Screenshot ist größer als ${Math.round(max / 1024 / 1024)} MB`);
-  const buf = Buffer.from(m[2], 'base64');
+  // Base64 is 4/3 of the bytes – reject oversized input before decoding it.
+  if (encoded.length > Math.ceil((max * 4) / 3) + 8) throw bad(`Screenshot ist größer als ${Math.round(max / 1024 / 1024)} MB`);
+  for (let i = 0; i < encoded.length; i++) {
+    const c = encoded.charCodeAt(i);
+    if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47 || c === 61 || c === 9 || c === 10 || c === 13 || c === 32)) throw bad('Screenshot bitte als Bild (data:-URL)');
+  }
+  const buf = Buffer.from(encoded, 'base64');
   if (buf.length > max) throw bad(`Screenshot ist größer als ${Math.round(max / 1024 / 1024)} MB`);
   if (buf.length < 16 || !MAGIC[mime](buf)) throw bad('Dateiinhalt passt nicht zum Bildtyp');
   return { mime, buf };
-}
+}}
 
 // --- rate limits -----------------------------------------------------------------------------------
 
