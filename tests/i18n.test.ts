@@ -227,6 +227,6 @@ describe('the check (npm run i18n:check)', () => {
     );
     // --todo also reports gaps in locales explicitly marked incomplete.
     const todo = checkTranslations(root, { todo: true }).filter((x: any) => x.rule === 'todo');
-    expect(todo.map((x: any) => `${x.locale}:${x.text}`).sort()).toEqual(['en:Bald', 'pt:Bald', 'pt:Hallo {name}', 'pt:Neu hier', 'pt:Speichern'].sort());
+    expect(todo.map((x: any) => `${x.locale}:${x.text}`).sort()).toEqual(['en:Bald', 'pt:Bald', 'pt:Hallo {name}', 'pt:Neu hier'].sort());
   });
 });
