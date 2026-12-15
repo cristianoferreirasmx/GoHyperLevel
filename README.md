@@ -3,14 +3,14 @@
 <a href="#quick-start">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
-    <img src="docs/assets/readme/hero-light.svg" alt="HyperLevel – the free, open-source growth OS for agentic solopreneurs, agencies, small businesses and startups" width="100%">
+    <img src="docs/assets/readme/hero-light.svg" alt="POLCRM IA – CRM, vendas e automação comercial" width="100%">
   </picture>
 </a>
 
-<h3>Your entire business stack in one open-source app.<br>Free for everyone. Self-hosted. Yours forever.</h3>
+<h3>POLCRM IA — sua operação comercial em um só lugar.<br>CRM, automação e inteligência artificial.</h3>
 
-<p>CRM, funnels & websites, unified inbox, automations, an AI business developer, courses & communities, helpdesk, invoices –<br>
-the tools solopreneurs, agencies and small businesses rent for hundreds a month, <b>in one app on your own server, with unlimited users and 0 € per seat.</b></p>
+<p>CRM, funis e sites, caixa de entrada unificada, automações, agente de IA, cursos, comunidades, atendimento e faturamento.<br>
+O POLCRM IA é construído sobre o projeto open source GoHyperLevel, com personalização própria e licença AGPL-3.0.</p>
 
 <p>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-2563eb?style=for-the-badge"></a>
