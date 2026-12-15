@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error – plain .mjs script without type declarations
 import { checkTranslations, readRegistry, scanSource } from '../scripts/i18n-check.mjs';
 import { pickLocale as serverPick } from '../server/modules/language';
-import { fmtMoney, getLocale, interpolate, intlLocale, pickLocale, preloadLocale, serverText, setLocale, tr } from '../web/src/i18n';
+import { fmtMoney, getLocale, initialLocale, interpolate, intlLocale, pickLocale, preloadLocale, serverText, setLocale, tr } from '../web/src/i18n';
 import { CATALOGS, NAMESPACES } from '../web/src/i18n/registry';
 import { startTestApp } from './helpers';
 
@@ -106,6 +106,7 @@ describe('the language layer', () => {
     await setLocale('pt', { remember: false, also: ['core', 'login', 'shell', 'dashboard', 'contacts', 'deals', 'inbox', 'calendar'] });
     try {
       expect(getLocale()).toBe('pt');
+      expect(initialLocale()).toBe('pt');
       expect(tr('login')('Anmelden')).toBe('Entrar');
       expect(tr('shell')('Kontakte')).toBe('Contatos');
       expect(tr('dashboard')('Neue Kontakte')).toBe('Novos contatos');
@@ -120,6 +121,8 @@ describe('the language layer', () => {
       expect(tr('core')('Speichern')).toBe('Salvar');
       // A namespace without a pt-BR catalog uses the complete English catalog instead of German.
       expect(tr('settings')('Mein Konto')).toBe('My account');
+      expect(serverText('Nicht angemeldet')).toBe('Not signed in');
+      expect(serverText('Eine ganz eigene Meldung')).toBe('Ocorreu um erro. Tente novamente.');
       expect(intlLocale()).toBe('pt-BR');
       expect(fmtMoney(123456, 'BRL')).toContain('R$');
     } finally { await setLocale('de', { remember: false }); }
