@@ -111,7 +111,8 @@ describe('the language layer', () => {
       expect(tr('dashboard')('Neue Kontakte')).toBe('Novos contatos');
       expect(tr('core')('Speichern')).toBe('Salvar');
       expect(intlLocale()).toBe('pt-BR');
-      expect(fmtMoney(123456, 'BRL')).toContain('R    } finally { await setLocale('de', { remember: false }); }
+      expect(fmtMoney(123456, 'BRL')).toContain('R$');
+    } finally { await setLocale('de', { remember: false }); }
   });
 
   it('picks the first supported language of a list, German when none matches', () => {
