@@ -129,10 +129,10 @@ describe('the language layer', () => {
     } finally { await setLocale('de', { remember: false }); }
   });
 
-  it('picks the first supported language of a list, pt-BR when none matches', () => {
-    expect(pickLocale(['en-US', 'de'])).toBe('en');
+  it('uses pt-BR as the product default regardless of browser language', () => {
+    expect(pickLocale(['en-US', 'de'])).toBe('pt');
     expect(pickLocale(['pt-BR', 'en'])).toBe('pt');
-    expect(pickLocale(['fr-FR', 'de-AT'])).toBe('de');
+    expect(pickLocale(['fr-FR', 'de-AT'])).toBe('pt');
     expect(pickLocale(['fr', 'es'])).toBe('pt');
     expect(pickLocale(undefined)).toBe('pt');
   });
@@ -146,15 +146,15 @@ describe('the language preference on the server', () => {
   });
   afterAll(() => t.close());
 
-  it('reads Accept-Language with weights for the login page', async () => {
-    expect(serverPick('en-US,en;q=0.9,de;q=0.8')).toBe('en');
+  it('defaults anonymous sessions to pt-BR regardless of Accept-Language', async () => {
+    expect(serverPick('en-US,en;q=0.9,de;q=0.8')).toBe('pt');
     expect(serverPick('pt-BR,pt;q=0.9,en;q=0.8')).toBe('pt');
-    expect(serverPick('de-CH;q=0.5, en;q=0.8')).toBe('en');
+    expect(serverPick('de-CH;q=0.5, en;q=0.8')).toBe('pt');
     expect(serverPick('fr-FR,fr;q=0.9')).toBe('pt');
-    expect(serverPick('en;q=0, de')).toBe('de');
+    expect(serverPick('en;q=0, de')).toBe('pt');
     expect(serverPick(undefined)).toBe('pt');
     const r = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'en-GB,en;q=0.9' } })).json();
-    expect(r).toEqual({ lang: 'en', locales: ['de', 'en', 'pt'] });
+    expect(r).toEqual({ lang: 'pt', locales: ['de', 'en', 'pt'] });
     const pt = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'pt-BR,pt;q=0.9' } })).json();
     expect(pt).toEqual({ lang: 'pt', locales: ['de', 'en', 'pt'] });
     const de = await (await t.api.raw('/api/language')).json();
@@ -163,7 +163,7 @@ describe('the language preference on the server', () => {
 
   it('keeps each person’s choice on the user and hands it to the app with /api/me', async () => {
     expect((await t.api.get('/api/me')).data.user.lang).toBeNull();
-    expect((await t.api.get('/api/me/language', { 'accept-language': 'en' })).data).toMatchObject({ lang: null, auto: 'en' });
+    expect((await t.api.get('/api/me/language', { 'accept-language': 'en' })).data).toMatchObject({ lang: null, auto: 'pt' });
     expect((await t.api.put('/api/me/language', { lang: 'pt' })).data).toEqual({ lang: 'pt' });
     const me = (await t.api.get('/api/me')).data.user;
     expect(me.lang).toBe('pt');
