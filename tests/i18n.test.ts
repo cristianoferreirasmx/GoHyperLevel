@@ -200,15 +200,18 @@ describe('the check (npm run i18n:check)', () => {
   it('reports missing, unused, broken placeholders and unregistered catalogs in a small tree', () => {
     const root = tree({
       'web/src/i18n/registry.ts': [
-        "export const LOCALES = { de: { name: 'Deutsch', intl: 'de-DE' }, en: { name: 'English', intl: 'en-GB' } } as const;",
+        "export const LOCALES = { de: { name: 'Deutsch', intl: 'de-DE' }, en: { name: 'English', intl: 'en-GB' }, pt: { name: 'Português (Brasil)', intl: 'pt-BR' } } as const;",
+        "export const INCOMPLETE_LOCALES = ['pt'] as const;", 
         "export const SOURCE_LOCALE = 'de';",
         "export const NAMESPACES = { core: { complete: true, files: [] }, page: { complete: true, files: ['Page.tsx'] }, later: { complete: false, files: ['Later.tsx'] } } as const;",
-        "export const CATALOGS = { en: { core: () => import('./en/core'), page: () => import('./en/page') } };",
+        "export const CATALOGS = { en: { core: () => import('./en/core'), page: () => import('./en/page') }, pt: { core: () => import('./pt/core'), page: () => import('./pt/page') } };", 
       ].join('\n'),
       'web/src/i18n/index.ts': 'export {};\n',
       'web/src/i18n/en/core.ts': "export default { Speichern: 'Save' };\n",
       'web/src/i18n/en/page.ts': "export default { Titel: 'Title', 'Hallo {name}': 'Hello {nam}', Alt: 'Old' };\n",
       'web/src/i18n/en/stray.ts': 'export default {};\n',
+      "web/src/i18n/pt/core.ts": "export default { Speichern: 'Salvar' };\n",
+      "web/src/i18n/pt/page.ts": "export default { Titel: 'Título' };\n",
       'web/src/Page.tsx': "export function P() { const t = useT('page'); return <h1 title={t('Titel')}>{t('Hallo {name}', { name: 'x' })} {t('Speichern')} {t('Neu hier')}</h1>; }\n",
       'web/src/Later.tsx': "export function L() { const t = useT('later'); return <p>{t('Bald')} Noch Deutsch</p>; }\n",
       'server/x.ts': "export const x = 'nichts';\n",
@@ -222,8 +225,9 @@ describe('the check (npm run i18n:check)', () => {
         'registry: catalog file is not registered in CATALOGS.en',
       ].sort(),
     );
-    // --todo also lists what is left in namespaces that are not declared complete
-    expect(checkTranslations(root, { todo: true }).filter((x: any) => x.rule === 'todo').map((x: any) => x.text)).toEqual(['Bald']);
+    // --todo also reports gaps in locales explicitly marked incomplete.
+    const todo = checkTranslations(root, { todo: true }).filter((x: any) => x.rule === 'todo');
+    expect(todo.map((x: any) => `${x.locale}:${x.text}`).sort()).toEqual(['en:Bald', 'pt:Bald', 'pt:Hallo {name}', 'pt:Neu hier', 'pt:Speichern'].sort());
   });
 });
 );
