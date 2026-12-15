@@ -290,7 +290,7 @@ export const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': '
 export function parseScreenshot(input: unknown, max = SCREENSHOT_MAX): { mime: string; buf: Buffer } {
   const raw = String(input ?? '');
   const comma = raw.indexOf(',');
-  const head = comma >= 0 ? raw.slice(0, comma).match(/^data:([\\w/+.-]+);base64$/i) : null;
+  const head = comma >= 0 ? raw.slice(0, comma).match(/^data:([\w/+.-]+);base64$/i) : null;
   if (!head) throw bad('Screenshot bitte als Bild (data:-URL)');
   const encoded = raw.slice(comma + 1);
   const mime = head[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : head[1].toLowerCase();
