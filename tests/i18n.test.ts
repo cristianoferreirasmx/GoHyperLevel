@@ -120,7 +120,8 @@ describe('the language layer', () => {
       expect(tr('calendar')('Kalender gespeichert')).toBe('Calendário salvo');
       expect(tr('core')('Speichern')).toBe('Salvar');
       // A namespace without a pt-BR catalog uses the complete English catalog instead of German.
-      expect(tr('settings')('Mein Konto')).toBe('My account');
+      expect(tr('settings')('Mein Konto')).toBe('Minha conta');
+      expect(tr('settings')('Öffnungen und Klicks messen')).toBe('Track opens and clicks');
       expect(serverText('Nicht angemeldet')).toBe('Not signed in');
       expect(serverText('Eine ganz eigene Meldung')).toBe('Ocorreu um erro. Tente novamente.');
       expect(intlLocale()).toBe('pt-BR');
