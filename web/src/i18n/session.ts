@@ -24,7 +24,8 @@ export async function startSignedIn(user: { lang?: unknown }, also: Namespace[] 
 }
 
 export async function startSignedOut(also: Namespace[] = []): Promise<void> {
-  const lang = storedLocale() ?? (await api.get<{ lang?: string }>('/api/language').then((r) => (isLocale(r?.lang) ? r.lang : browserLocale()), () => browserLocale()));
+  // POLCRM IA's first-run experience is Brazilian Portuguese; honor an explicit language choice on this device.
+  const lang = storedLocale() ?? 'pt';
   await setLocale(lang, { remember: false, also });
 }
 
