@@ -92,7 +92,7 @@ export async function setLocale(l: Locale, { remember = true, also = [] }: { rem
   }
   if (l === current) return;
   current = l;
-  if (typeof document !== 'undefined') document.documentElement.lang = l;
+  if (typeof document !== 'undefined') document.documentElement.lang = LOCALES[l].intl;
   listeners.forEach((fn) => fn());
 }
 
