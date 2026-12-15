@@ -180,7 +180,7 @@ export function decodeImage(dataUrl: string, maxBytes = MAX_IMAGE_BYTES): { mime
   const real = sniffImage(buf);
   if (!real || real !== head[1]) throw new Error('Dateiinhalt passt nicht zum Bildtyp');
   return { mime: real, buf, ext: { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' }[real] };
-}}
+}
 
 // --- access ---------------------------------------------------------------------------
 
