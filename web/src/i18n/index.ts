@@ -195,5 +195,5 @@ export const fmtTime = (v: string | number | Date, opts: Intl.DateTimeFormatOpti
 
 /** POLCRM IA starts in Brazilian Portuguese unless the user has explicitly selected another language. */
 export function initialLocale(): Locale {
-  return storedLocale() ?? 'pt';
+  return storedLocale() ?? browserLocale();
 }
