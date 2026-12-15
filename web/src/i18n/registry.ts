@@ -23,6 +23,7 @@ export type Catalog = Record<string, string | PluralForms>;
 export const LOCALES = {
   de: { name: 'Deutsch', intl: 'de-DE' },
   en: { name: 'English', intl: 'en-GB' },
+  pt: { name: 'Português (Brasil)', intl: 'pt-BR' },
 } as const;
 export type Locale = keyof typeof LOCALES;
 export const SOURCE_LOCALE = 'de' satisfies Locale;
@@ -241,5 +242,11 @@ export const CATALOGS: { [L in Exclude<Locale, typeof SOURCE_LOCALE>]: Partial<R
     onboarding: () => import('./en/onboarding'),
     academy: () => import('./en/academy'),
     agent: () => import('./en/agent'),
+  },  pt: {
+    core: () => import('./pt/core'),
+    login: () => import('./pt/login'),
+    shell: () => import('./pt/shell'),
+    dashboard: () => import('./pt/dashboard'),
   },
+
 };
