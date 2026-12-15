@@ -91,12 +91,9 @@ export function storedLocale(): Locale | null {
   }
 }
 
-/** First supported language in navigator.languages / Accept-Language order; pt-BR is the fallback for POLCRM IA. */
-export function pickLocale(tags: readonly string[] | undefined): Locale {
-  for (const tag of tags ?? []) {
-    const base = String(tag).trim().toLowerCase().split(/[-_]/)[0];
-    if (isLocale(base)) return base;
-  }
+/** POLCRM IA is Brazil-first: new sessions default to pt-BR regardless of browser language.
+ * Users can explicitly choose English or German in their account settings. */
+export function pickLocale(_tags: readonly string[] | undefined): Locale {
   return 'pt';
 }
 const browserTags = (): readonly string[] => (typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]);
