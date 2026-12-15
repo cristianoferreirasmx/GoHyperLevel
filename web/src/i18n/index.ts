@@ -2,7 +2,8 @@ import { use, useSyncExternalStore } from 'react';
 import { CATALOGS, LOCALES, SOURCE_LOCALE, type Catalog, type Locale, type Namespace, type PluralForms } from './registry';
 
 /**
- * The language layer of the app. German remains the upstream message-ID language; POLCRM IA defaults to Brazilian Portuguese.
+ * Language layer. POLCRM IA defaults to Brazilian Portuguese. Where a pt-BR entry is not ready yet,
+ * the complete English catalog is used instead of exposing German source strings.
  */
 export type { Locale, Namespace } from './registry';
 export type Vars = Record<string, string | number>;
@@ -36,11 +37,17 @@ function load(l: Locale, ns: Namespace): Promise<void> {
   let p = pending.get(k);
   if (!p) {
     const loader = (CATALOGS as Partial<Record<Locale, Partial<Record<Namespace, () => Promise<{ default: Catalog }>>>>>)[l]?.[ns];
-    const done = (c: Catalog) => {
-      catalogs.set(k, c);
-      Object.assign(tracked, { status: 'fulfilled', value: undefined });
-    };
-    const tracked: Tracked = (loader ? loader().then((m) => m.default) : Promise.resolve({} as Catalog)).then(done, () => done(FAILED));
+    const source = loader ? loader().then((m) => m.default) : Promise.resolve({} as Catalog);
+    // pt-BR uses the complete English catalog as an interim fallback, never German source text.
+    const tracked: Tracked = source
+      .then((catalog) => (l === 'pt' ? load('en', ns).then(() => catalog) : catalog))
+      .then((catalog) => {
+        catalogs.set(k, catalog);
+        Object.assign(tracked, { status: 'fulfilled', value: undefined });
+      }, () => {
+        catalogs.set(k, FAILED);
+        Object.assign(tracked, { status: 'fulfilled', value: undefined });
+      });
     p = tracked;
     p.finally(() => pending.delete(k));
     pending.set(k, p);
@@ -98,8 +105,13 @@ export const browserLocale = () => pickLocale(browserTags());
 function lookup(l: Locale, ns: Namespace, text: string): string | PluralForms | undefined {
   if (l === SOURCE_LOCALE) return undefined;
   for (const n of [ns, 'core'] as Namespace[]) {
-    const c = catalogs.get(slot(l, n));
-    if (c && has(c, text)) return c[text];
+    const own = catalogs.get(slot(l, n));
+    if (own && has(own, text)) return own[text];
+    // A missing Portuguese entry falls back to the English translation, not the German source string.
+    if (l === 'pt') {
+      const english = catalogs.get(slot('en', n));
+      if (english && has(english, text)) return english[text];
+    }
   }
   return undefined;
 }
