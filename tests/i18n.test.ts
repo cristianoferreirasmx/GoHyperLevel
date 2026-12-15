@@ -37,9 +37,11 @@ describe('the repository', () => {
   it('the registry the check reads is the one the app loads (languages, namespaces, catalog chunks)', () => {
     const reg = readRegistry();
     expect(reg.source).toBe('de');
-    expect(reg.locales).toEqual(['de', 'en']);
+    expect(reg.locales).toEqual(['de', 'en', 'pt']);
+    expect(reg.incompleteLocales).toEqual(['pt']);
     expect(Object.keys(reg.namespaces).sort()).toEqual(Object.keys(NAMESPACES).sort());
     expect(Object.keys(reg.catalogs.en).sort()).toEqual(Object.keys(CATALOGS.en).sort());
+    expect(Object.keys(reg.catalogs.pt).sort()).toEqual(Object.keys(CATALOGS.pt).sort());
     // phase 1: shell, sign-in and the main areas are declared complete
     for (const ns of ['core', 'shell', 'login', 'dashboard', 'contacts', 'deals', 'inbox', 'calendar', 'settings', 'invoices']) expect(reg.namespaces[ns]?.complete, ns).toBe(true);
     // phase 2: workflows, marketing, builders, projects, reports, helpdesk, social, wiki/chat, courses
@@ -99,8 +101,23 @@ describe('the language layer', () => {
     }
   });
 
+  it('loads the Brazilian Portuguese core, sign-in, shell and dashboard catalogs', async () => {
+    await preloadLocale('pt', Object.keys(CATALOGS.pt) as (keyof typeof CATALOGS.pt)[]);
+    await setLocale('pt', { remember: false, also: ['core', 'login', 'shell', 'dashboard'] });
+    try {
+      expect(getLocale()).toBe('pt');
+      expect(tr('login')('Anmelden')).toBe('Entrar');
+      expect(tr('shell')('Kontakte')).toBe('Contatos');
+      expect(tr('dashboard')('Neue Kontakte')).toBe('Novos contatos');
+      expect(tr('core')('Speichern')).toBe('Salvar');
+      expect(intlLocale()).toBe('pt-BR');
+      expect(fmtMoney(123456, 'BRL')).toMatch(/R\\$/);
+    } finally { await setLocale('de', { remember: false }); }
+  });
+
   it('picks the first supported language of a list, German when none matches', () => {
     expect(pickLocale(['en-US', 'de'])).toBe('en');
+    expect(pickLocale(['pt-BR', 'en'])).toBe('pt');
     expect(pickLocale(['fr-FR', 'de-AT'])).toBe('de');
     expect(pickLocale(['fr', 'es'])).toBe('de');
     expect(pickLocale(undefined)).toBe('de');
@@ -117,12 +134,15 @@ describe('the language preference on the server', () => {
 
   it('reads Accept-Language with weights for the login page', async () => {
     expect(serverPick('en-US,en;q=0.9,de;q=0.8')).toBe('en');
+    expect(serverPick('pt-BR,pt;q=0.9,en;q=0.8')).toBe('pt');
     expect(serverPick('de-CH;q=0.5, en;q=0.8')).toBe('en');
     expect(serverPick('fr-FR,fr;q=0.9')).toBe('de');
     expect(serverPick('en;q=0, de')).toBe('de');
     expect(serverPick(undefined)).toBe('de');
     const r = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'en-GB,en;q=0.9' } })).json();
-    expect(r).toEqual({ lang: 'en', locales: ['de', 'en'] });
+    expect(r).toEqual({ lang: 'en', locales: ['de', 'en', 'pt'] });
+    const pt = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'pt-BR,pt;q=0.9' } })).json();
+    expect(pt).toEqual({ lang: 'pt', locales: ['de', 'en', 'pt'] });
     const de = await (await t.api.raw('/api/language')).json();
     expect(de.lang).toBe('de');
   });
@@ -130,9 +150,9 @@ describe('the language preference on the server', () => {
   it('keeps each person’s choice on the user and hands it to the app with /api/me', async () => {
     expect((await t.api.get('/api/me')).data.user.lang).toBeNull();
     expect((await t.api.get('/api/me/language', { 'accept-language': 'en' })).data).toMatchObject({ lang: null, auto: 'en' });
-    expect((await t.api.put('/api/me/language', { lang: 'en' })).data).toEqual({ lang: 'en' });
+    expect((await t.api.put('/api/me/language', { lang: 'pt' })).data).toEqual({ lang: 'pt' });
     const me = (await t.api.get('/api/me')).data.user;
-    expect(me.lang).toBe('en');
+    expect(me.lang).toBe('pt');
     expect(me.role).toBe('admin'); // the hook adds fields, it never replaces the core ones
     expect((await t.api.put('/api/me/language', { lang: 'fr' })).status).toBe(400);
     expect((await t.api.put('/api/me/language', { lang: { evil: 1 } })).status).toBe(400);
