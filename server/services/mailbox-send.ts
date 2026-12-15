@@ -73,8 +73,13 @@ function attachmentsOf(v: unknown): Attachment[] {
     const name = String(a?.filename ?? a?.name ?? '').replace(/[\r\n\\/"]+/g, '_').trim().slice(0, 200);
     const b64 = String(a?.content_base64 ?? a?.content ?? '');
     if (!name || !b64) throw bad('Anhang: filename und content_base64 nötig');
-    if (!/^[A-Za-z0-9+/=_\-\s]+$/.test(b64)) throw bad(`Anhang „${name}“: kein gültiges Base64`);
-    const content = Buffer.from(b64.replace(/\s+/g, ''), b64.includes('-') || b64.includes('_') ? 'base64url' : 'base64');
+    // Avoid a single anchored RegExp over multi-megabyte uploads: V8 can overflow its regexp stack.
+    const encoded = b64.replace(/\\s+/g, '');
+    for (let i = 0; i < encoded.length; i++) {
+      const c = encoded.charCodeAt(i);
+      if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47 || c === 61 || c === 45 || c === 95)) throw bad(`Anhang „${name}“: kein gültiges Base64`);
+    }
+    const content = Buffer.from(encoded, encoded.includes('-') || encoded.includes('_') ? 'base64url' : 'base64');
     total += content.length;
     if (total > MAX_ATTACHMENT_BYTES) throw bad(`Anhänge zusammen höchstens ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB`);
     return { filename: name, contentType: String(a?.content_type ?? a?.type ?? 'application/octet-stream').slice(0, 100).replace(/[\r\n]/g, ''), content };
