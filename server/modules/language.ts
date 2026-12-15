@@ -17,20 +17,10 @@ export type UiLocale = (typeof UI_LOCALES)[number];
 const DEFAULT: UiLocale = 'pt';
 const isUiLocale = (v: unknown): v is UiLocale => typeof v === 'string' && (UI_LOCALES as readonly string[]).includes(v);
 
-/** Parses Accept-Language with quality weights; Portuguese (Brazil) is the fallback. */
-export function pickLocale(header: string | string[] | undefined): UiLocale {
-  const raw = (Array.isArray(header) ? header.join(',') : (header ?? '')).slice(0, 1000);
-  const ranked = raw
-    .split(',')
-    .map((part, i) => {
-      const [tag, ...params] = part.trim().split(';');
-      const q = params.map((p) => /^\s*q=([01](?:\.\d{1,3})?)\s*$/.exec(p)?.[1]).find(Boolean);
-      return { base: tag.trim().toLowerCase().split(/[-_]/)[0], q: q === undefined ? 1 : Number(q), i };
-    })
-    .filter((x) => x.base && x.q > 0)
-    .sort((a, b) => b.q - a.q || a.i - b.i);
-  const hit = ranked.find((x) => isUiLocale(x.base));
-  return hit ? (hit.base as UiLocale) : DEFAULT;
+/** POLCRM IA is Brazil-first: new and anonymous sessions always start in Portuguese (Brasil).
+ * A user can still explicitly choose English or German in their account settings. */
+export function pickLocale(_header: string | string[] | undefined): UiLocale {
+  return DEFAULT;
 }
 
 export const languageModule: Module = {
