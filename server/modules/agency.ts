@@ -39,7 +39,7 @@ const DEFAULT_BRANDING: Branding = {
   mark_dark_url: '',
   favicon_url: '',
   show_name: '',
-  color: '#C62828',
+  color: '#2563eb',
   login_title: '',
   login_text: '',
   support_email: '',
@@ -51,7 +51,6 @@ export function getBranding(app: App): Branding {
   const b: Branding = { ...DEFAULT_BRANDING, ...(row ? JSON.parse(row.value) : {}) };
   // Preserve custom agency names; only replace the upstream product defaults on a fresh POLCRM IA instance.
   if (b.name === 'GoHigh' || b.name === 'HyperLevel') b.name = DEFAULT_BRANDING.name;
-  if (b.color === '#2563eb') b.color = DEFAULT_BRANDING.color;
   return b;
 }
 
