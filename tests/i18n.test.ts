@@ -103,7 +103,7 @@ describe('the language layer', () => {
 
   it('loads the Brazilian Portuguese core, sign-in, shell and dashboard catalogs', async () => {
     await preloadLocale('pt', Object.keys(CATALOGS.pt) as (keyof typeof CATALOGS.pt)[]);
-    await setLocale('pt', { remember: false, also: ['core', 'login', 'shell', 'dashboard', 'contacts', 'deals'] });
+    await setLocale('pt', { remember: false, also: ['core', 'login', 'shell', 'dashboard', 'contacts', 'deals', 'inbox'] });
     try {
       expect(getLocale()).toBe('pt');
       expect(tr('login')('Anmelden')).toBe('Entrar');
@@ -113,6 +113,8 @@ describe('the language layer', () => {
       expect(tr('contacts')('Wiedervorlage')).toBe('Retorno');
       expect(tr('deals')('Neue Pipeline')).toBe('Novo funil');
       expect(tr('deals')('Deals')).toBe('Oportunidades');
+      expect(tr('inbox')('Konversationen')).toBe('Conversas');
+      expect(tr('inbox')('Nicht zugewiesen')).toBe('Sem responsável');
       expect(tr('core')('Speichern')).toBe('Salvar');
       expect(intlLocale()).toBe('pt-BR');
       expect(fmtMoney(123456, 'BRL')).toContain('R$');
