@@ -249,6 +249,7 @@ export const CATALOGS: { [L in Exclude<Locale, typeof SOURCE_LOCALE>]: Partial<R
     login: () => import('./pt/login'),
     shell: () => import('./pt/shell'),
     dashboard: () => import('./pt/dashboard'),
+    contacts: () => import('./pt/contacts'),
   },
 
 };
