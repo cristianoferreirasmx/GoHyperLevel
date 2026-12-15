@@ -1,6 +1,6 @@
 # Translating HyperLevel
 
-> **Português do Brasil (pt-BR):** a estrutura de idioma está registrada. Os catálogos traduzidos cobrem `core`, `login`, `shell`, `dashboard`, `contacts`, `deals`, `inbox` e `calendar`. As demais áreas, mensagens do servidor e páginas públicas ainda precisam de tradução e revisão. Rode `npm run i18n:check -- --todo` para acompanhar o trabalho pendente. Não anuncie a localização pt-BR como completa antes de todos os namespaces, mensagens do servidor e páginas públicas passarem pela revisão.
+> **Português do Brasil (pt-BR) — POLCRM IA:** o idioma padrão é `pt-BR`. Catálogos próprios cobrem `core`, `login`, `shell`, `dashboard`, `contacts`, `deals`, `inbox`, `calendar` e `settings`. Para namespaces sem catálogo pt-BR, o runtime carrega o catálogo inglês completo como fallback, evitando expor as mensagens-fonte em alemão. Esse fallback é provisório: as áreas ainda precisam de tradução e revisão profissional para pt-BR. Mensagens do servidor não mapeadas exibem um aviso genérico em português. Rode `npm run i18n:check -- --todo` para acompanhar o trabalho pendente. Não anuncie a localização pt-BR como completa antes de todos os namespaces, mensagens do servidor, catálogos, páginas públicas e conteúdo dinâmico passarem pela revisão.
 
 HyperLevel's interface is written in German and ships an English translation of the areas people use most (phase 1 of
 the English UI) and of automations, marketing, the builders, projects, reports, the helpdesk, the social planner, the
