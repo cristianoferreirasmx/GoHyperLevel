@@ -6,7 +6,9 @@ export default defineConfig({
     testTimeout: 20000,
     // The suite starts many independent Node/SQLite servers. Bound concurrency to avoid
     // worker crashes, ECONNRESETs and cross-test resource exhaustion on CI runners.
-    maxWorkers: 2,
+    pool: 'threads',
+    maxWorkers: 1,
     minWorkers: 1,
+    fileParallelism: false,
   },
 });
