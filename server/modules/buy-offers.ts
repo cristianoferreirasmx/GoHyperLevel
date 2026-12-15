@@ -502,7 +502,7 @@ if(code)code.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefau
         upsell_title: o?.upsell_title ?? '',
         upsell_text: o?.upsell_text ?? '',
         stripe_promo: !!o?.stripe_promo,
-        coupons: db.all('SELECT id, code, kind, value, max_uses, uses, expires_at, active, created_at FROM buy_coupons WHERE product_id = ? ORDER BY created_at', p.id).map((c) => ({ ...c, active: !!c.active })),
+        coupons: db.all('SELECT id, code, kind, value, max_uses, uses, expires_at, active, created_at FROM buy_coupons WHERE product_id = ? ORDER BY created_at, rowid', p.id).map((c) => ({ ...c, active: !!c.active })),
         upsells: { offered: Number(stats.offered) || 0, accepted: Number(stats.accepted) || 0, declined: Number(stats.declined) || 0, fallback: Number(stats.fallback) || 0 },
       };
     };
