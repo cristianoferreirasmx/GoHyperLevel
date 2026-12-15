@@ -27,7 +27,7 @@ Nunca conecte o banco Supabase de produção à instância GoHyperLevel. Não co
 - Assistente: **Lyon** (configuração de agente e identidade visual, sem remover atribuições upstream).
 - Localidade: pt-BR; fuso America/Sao_Paulo; moeda BRL onde o módulo suportar.
 - Cores e logotipo devem ser configurados pelo módulo oficial de Appearance/White-Label, mantendo créditos, avisos e link de código-fonte da licença AGPL.
-- A interface upstream tem alemão e inglês. O pt-BR foi iniciado com `core`, `login`, `shell` e `dashboard`; os demais módulos continuam em alemão até serem traduzidos. Testar módulo por módulo e não declarar localização completa antes do `i18n:check` e revisão humana. Não declarar localização completa antes do i18n check e revisão humana.
+- A interface upstream tem alemão e inglês. O pt-BR já cobre `core`, `login`, `shell`, `dashboard`, `contacts`, `deals`, `inbox` e `calendar`. Os demais módulos e mensagens públicas/servidor ainda precisam de tradução. Testar módulo por módulo e não declarar localização completa antes do `i18n:check` e revisão humana.
 
 ## Persistência, backup e rollback
 
