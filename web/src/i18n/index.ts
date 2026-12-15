@@ -177,6 +177,8 @@ export function serverText(message: string): string {
     const m = re.exec(message);
     if (m) return translate(current, 'errors', key, { id: m[1] });
   }
+  // Do not leak untranslated German server errors into the Brazilian Portuguese UI.
+  if (current === 'pt') return 'Ocorreu um erro. Tente novamente.';
   return message;
 }
 
