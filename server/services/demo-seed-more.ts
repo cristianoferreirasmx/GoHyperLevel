@@ -359,7 +359,6 @@ export async function seedTeam(k: Kit) {
       if (weekday === 0) start = end = k.ymd(from + 1);
       else if (weekday === 6) start = end = k.ymd(from + 2);
     }
-    // weekends hold no working day – move a lone weekend day to the Monday after
     const a = await k.call('POST', '/api/hr/absences', { employee_id: emp, type, start_date: start, end_date: end, note: type === 'sick' ? 'Krankmeldung liegt vor' : '' });
     if (a?.id && decide) await k.call('POST', `/api/hr/absences/${a.id}/approve`, { note: 'Viel Erholung!' });
   }
