@@ -1,6 +1,6 @@
 # Translating HyperLevel
 
-> **Português do Brasil (pt-BR):** a estrutura de idioma já está registrada e a primeira etapa traduz `core`, `login`, `shell` e `dashboard`. As demais áreas ainda usam o idioma de origem até serem traduzidas e revisadas. Rode `npm run i18n:check -- --todo` para acompanhar o trabalho pendente. Não anuncie a localização pt-BR como completa antes de todos os namespaces, mensagens do servidor e páginas públicas passarem pela revisão.
+> **Português do Brasil (pt-BR):** a estrutura de idioma está registrada. Os catálogos traduzidos cobrem `core`, `login`, `shell`, `dashboard`, `contacts`, `deals`, `inbox` e `calendar`. As demais áreas, mensagens do servidor e páginas públicas ainda precisam de tradução e revisão. Rode `npm run i18n:check -- --todo` para acompanhar o trabalho pendente. Não anuncie a localização pt-BR como completa antes de todos os namespaces, mensagens do servidor e páginas públicas passarem pela revisão.
 
 HyperLevel's interface is written in German and ships an English translation of the areas people use most (phase 1 of
 the English UI) and of automations, marketing, the builders, projects, reports, the helpdesk, the social planner, the
