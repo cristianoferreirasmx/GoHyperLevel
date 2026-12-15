@@ -252,6 +252,7 @@ export const CATALOGS: { [L in Exclude<Locale, typeof SOURCE_LOCALE>]: Partial<R
     contacts: () => import('./pt/contacts'),
     deals: () => import('./pt/deals'),
     inbox: () => import('./pt/inbox'),
+    calendar: () => import('./pt/calendar'),
   },
 
 };
