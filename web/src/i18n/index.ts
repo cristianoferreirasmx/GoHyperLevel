@@ -92,7 +92,7 @@ export async function setLocale(l: Locale, { remember = true, also = [] }: { rem
   }
   if (l === current) return;
   current = l;
-  if (typeof document !== 'undefined') document.documentElement.lang = l;
+  if (typeof document !== 'undefined') document.documentElement.lang = LOCALES[l].intl;
   listeners.forEach((fn) => fn());
 }
 
@@ -210,7 +210,7 @@ export function intlLocale(l: Locale = current): string {
 }
 export const fmtNumber = (n: number, opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(intlLocale(), opts).format(n || 0);
 /** Cents → "1.234,50 €" / "€1,234.50". */
-export const fmtMoney = (cents: number, currency = 'EUR', opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: currency || 'EUR', ...opts }).format((cents || 0) / 100);
+export const fmtMoney = (cents: number, currency = current === 'pt' ? 'BRL' : 'EUR', opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: currency || (current === 'pt' ? 'BRL' : 'EUR'), ...opts }).format((cents || 0) / 100);
 export const fmtDate = (v: string | number | Date, opts?: Intl.DateTimeFormatOptions) => new Date(v).toLocaleDateString(intlLocale(), opts);
 export const fmtDateTime = (v: string | number | Date, opts?: Intl.DateTimeFormatOptions) => new Date(v).toLocaleString(intlLocale(), opts);
 export const fmtTime = (v: string | number | Date, opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }) => new Date(v).toLocaleTimeString(intlLocale(), opts);
@@ -218,5 +218,6 @@ export const fmtTime = (v: string | number | Date, opts: Intl.DateTimeFormatOpti
 // --- start ------------------------------------------------------------------------------------------------------
 /** First guess before anything is loaded: this device's earlier choice, else the browser's languages. */
 export function initialLocale(): Locale {
-  return storedLocale() ?? browserLocale();
+  // POLCRM IA is localized for Brazil: use pt-BR on first visit unless the user has already chosen a language.
+  return storedLocale() ?? 'pt';
 }

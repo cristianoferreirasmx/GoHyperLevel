@@ -39,9 +39,9 @@ const DEFAULT_BRANDING: Branding = {
   mark_dark_url: '',
   favicon_url: '',
   show_name: '',
-  color: '#2563eb',
-  login_title: '',
-  login_text: '',
+  color: '#1d4ed8',
+  login_title: 'Bem-vindo ao POLCRM IA',
+  login_text: 'CRM, vendas e automações em um só lugar.',
   support_email: '',
   app_domain: '',
 };

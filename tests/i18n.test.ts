@@ -37,9 +37,11 @@ describe('the repository', () => {
   it('the registry the check reads is the one the app loads (languages, namespaces, catalog chunks)', () => {
     const reg = readRegistry();
     expect(reg.source).toBe('de');
-    expect(reg.locales).toEqual(['de', 'en']);
+    expect(reg.locales).toEqual(['de', 'en', 'pt']);
+    expect(reg.incompleteLocales).toEqual(['pt']);
     expect(Object.keys(reg.namespaces).sort()).toEqual(Object.keys(NAMESPACES).sort());
     expect(Object.keys(reg.catalogs.en).sort()).toEqual(Object.keys(CATALOGS.en).sort());
+    expect(Object.keys(reg.catalogs.pt).sort()).toEqual(Object.keys(CATALOGS.pt).sort());
     // phase 1: shell, sign-in and the main areas are declared complete
     for (const ns of ['core', 'shell', 'login', 'dashboard', 'contacts', 'deals', 'inbox', 'calendar', 'settings', 'invoices']) expect(reg.namespaces[ns]?.complete, ns).toBe(true);
     // phase 2: workflows, marketing, builders, projects, reports, helpdesk, social, wiki/chat, courses
@@ -99,8 +101,31 @@ describe('the language layer', () => {
     }
   });
 
+  it('loads the Brazilian Portuguese core, sign-in, shell and dashboard catalogs', async () => {
+    await preloadLocale('pt', Object.keys(CATALOGS.pt) as (keyof typeof CATALOGS.pt)[]);
+    await setLocale('pt', { remember: false, also: ['core', 'login', 'shell', 'dashboard', 'contacts', 'deals', 'inbox', 'calendar'] });
+    try {
+      expect(getLocale()).toBe('pt');
+      expect(tr('login')('Anmelden')).toBe('Entrar');
+      expect(tr('shell')('Kontakte')).toBe('Contatos');
+      expect(tr('dashboard')('Neue Kontakte')).toBe('Novos contatos');
+      expect(tr('contacts')('Neuer Kontakt')).toBe('Novo contato');
+      expect(tr('contacts')('Wiedervorlage')).toBe('Retorno');
+      expect(tr('deals')('Neue Pipeline')).toBe('Novo funil');
+      expect(tr('deals')('Deals')).toBe('Oportunidades');
+      expect(tr('inbox')('Konversationen')).toBe('Conversas');
+      expect(tr('inbox')('Nicht zugewiesen')).toBe('Sem responsável');
+      expect(tr('calendar')('Neuer Kalender')).toBe('Novo calendário');
+      expect(tr('calendar')('Kalender gespeichert')).toBe('Calendário salvo');
+      expect(tr('core')('Speichern')).toBe('Salvar');
+      expect(intlLocale()).toBe('pt-BR');
+      expect(fmtMoney(123456, 'BRL')).toContain('R$');
+    } finally { await setLocale('de', { remember: false }); }
+  });
+
   it('picks the first supported language of a list, German when none matches', () => {
     expect(pickLocale(['en-US', 'de'])).toBe('en');
+    expect(pickLocale(['pt-BR', 'en'])).toBe('pt');
     expect(pickLocale(['fr-FR', 'de-AT'])).toBe('de');
     expect(pickLocale(['fr', 'es'])).toBe('de');
     expect(pickLocale(undefined)).toBe('de');
@@ -117,12 +142,15 @@ describe('the language preference on the server', () => {
 
   it('reads Accept-Language with weights for the login page', async () => {
     expect(serverPick('en-US,en;q=0.9,de;q=0.8')).toBe('en');
+    expect(serverPick('pt-BR,pt;q=0.9,en;q=0.8')).toBe('pt');
     expect(serverPick('de-CH;q=0.5, en;q=0.8')).toBe('en');
     expect(serverPick('fr-FR,fr;q=0.9')).toBe('de');
     expect(serverPick('en;q=0, de')).toBe('de');
     expect(serverPick(undefined)).toBe('de');
     const r = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'en-GB,en;q=0.9' } })).json();
-    expect(r).toEqual({ lang: 'en', locales: ['de', 'en'] });
+    expect(r).toEqual({ lang: 'en', locales: ['de', 'en', 'pt'] });
+    const pt = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'pt-BR,pt;q=0.9' } })).json();
+    expect(pt).toEqual({ lang: 'pt', locales: ['de', 'en', 'pt'] });
     const de = await (await t.api.raw('/api/language')).json();
     expect(de.lang).toBe('de');
   });
@@ -130,9 +158,9 @@ describe('the language preference on the server', () => {
   it('keeps each person’s choice on the user and hands it to the app with /api/me', async () => {
     expect((await t.api.get('/api/me')).data.user.lang).toBeNull();
     expect((await t.api.get('/api/me/language', { 'accept-language': 'en' })).data).toMatchObject({ lang: null, auto: 'en' });
-    expect((await t.api.put('/api/me/language', { lang: 'en' })).data).toEqual({ lang: 'en' });
+    expect((await t.api.put('/api/me/language', { lang: 'pt' })).data).toEqual({ lang: 'pt' });
     const me = (await t.api.get('/api/me')).data.user;
-    expect(me.lang).toBe('en');
+    expect(me.lang).toBe('pt');
     expect(me.role).toBe('admin'); // the hook adds fields, it never replaces the core ones
     expect((await t.api.put('/api/me/language', { lang: 'fr' })).status).toBe(400);
     expect((await t.api.put('/api/me/language', { lang: { evil: 1 } })).status).toBe(400);
@@ -180,15 +208,18 @@ describe('the check (npm run i18n:check)', () => {
   it('reports missing, unused, broken placeholders and unregistered catalogs in a small tree', () => {
     const root = tree({
       'web/src/i18n/registry.ts': [
-        "export const LOCALES = { de: { name: 'Deutsch', intl: 'de-DE' }, en: { name: 'English', intl: 'en-GB' } } as const;",
+        "export const LOCALES = { de: { name: 'Deutsch', intl: 'de-DE' }, en: { name: 'English', intl: 'en-GB' }, pt: { name: 'Português (Brasil)', intl: 'pt-BR' } } as const;",
+        "export const INCOMPLETE_LOCALES = ['pt'] as const;", 
         "export const SOURCE_LOCALE = 'de';",
         "export const NAMESPACES = { core: { complete: true, files: [] }, page: { complete: true, files: ['Page.tsx'] }, later: { complete: false, files: ['Later.tsx'] } } as const;",
-        "export const CATALOGS = { en: { core: () => import('./en/core'), page: () => import('./en/page') } };",
+        "export const CATALOGS = { en: { core: () => import('./en/core'), page: () => import('./en/page') }, pt: { core: () => import('./pt/core'), page: () => import('./pt/page') } };", 
       ].join('\n'),
       'web/src/i18n/index.ts': 'export {};\n',
       'web/src/i18n/en/core.ts': "export default { Speichern: 'Save' };\n",
       'web/src/i18n/en/page.ts': "export default { Titel: 'Title', 'Hallo {name}': 'Hello {nam}', Alt: 'Old' };\n",
       'web/src/i18n/en/stray.ts': 'export default {};\n',
+      "web/src/i18n/pt/core.ts": "export default { Speichern: 'Salvar' };\n",
+      "web/src/i18n/pt/page.ts": "export default { Titel: 'Título' };\n",
       'web/src/Page.tsx': "export function P() { const t = useT('page'); return <h1 title={t('Titel')}>{t('Hallo {name}', { name: 'x' })} {t('Speichern')} {t('Neu hier')}</h1>; }\n",
       'web/src/Later.tsx': "export function L() { const t = useT('later'); return <p>{t('Bald')} Noch Deutsch</p>; }\n",
       'server/x.ts': "export const x = 'nichts';\n",
@@ -202,7 +233,8 @@ describe('the check (npm run i18n:check)', () => {
         'registry: catalog file is not registered in CATALOGS.en',
       ].sort(),
     );
-    // --todo also lists what is left in namespaces that are not declared complete
-    expect(checkTranslations(root, { todo: true }).filter((x: any) => x.rule === 'todo').map((x: any) => x.text)).toEqual(['Bald']);
+    // --todo also reports gaps in locales explicitly marked incomplete.
+    const todo = checkTranslations(root, { todo: true }).filter((x: any) => x.rule === 'todo');
+    expect(todo.map((x: any) => `${x.locale}:${x.text}`).sort()).toEqual(['en:Bald', 'pt:Bald', 'pt:Hallo {name}', 'pt:Neu hier'].sort());
   });
 });

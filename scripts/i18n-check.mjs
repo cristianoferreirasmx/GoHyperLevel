@@ -75,6 +75,7 @@ export function readRegistry(root = repoRoot) {
   });
   const locales = Object.keys(literalValue(consts.LOCALES) ?? {});
   const source = literalValue(consts.SOURCE_LOCALE);
+  const incompleteLocales = literalValue(consts.INCOMPLETE_LOCALES) ?? [];
   const namespaces = literalValue(consts.NAMESPACES) ?? {};
   /** CATALOGS: { en: { core: () => import('./en/core') } } → { en: { core: 'web/src/i18n/en/core.ts' } } */
   const catalogs = {};
@@ -88,7 +89,7 @@ export function readRegistry(root = repoRoot) {
       if (spec) catalogs[propName(p)][propName(q)] = `${I18N}/${spec.replace(/^\.\//, '')}.ts`;
     }
   }
-  return { locales, source, namespaces, catalogs };
+  return { locales, source, namespaces, catalogs, incompleteLocales };
 }
 
 /** `export default { 'Speichern': 'Save', '{n} Kontakte': { one: '…', other: '…' } }` → entries with their line. */
@@ -287,13 +288,14 @@ export function checkTranslations(root = repoRoot, { todo = false } = {}) {
   for (const [ns, meta] of Object.entries(reg.namespaces)) {
     if (!meta.complete && !todo) continue;
     for (const l of targets) {
+      if (reg.incompleteLocales.includes(l) && !todo) continue; // partial locale: report missing entries with --todo, but do not fail release CI
       const own = catalogs[l][ns];
       const core = catalogs[l].core;
       const seen = new Set();
       for (const c of perNs[ns].calls) {
         if (seen.has(c.key)) continue;
         seen.add(c.key);
-        if (!own?.has(c.key) && !core?.has(c.key)) add(meta.complete ? 'missing' : 'todo', c.file, c.line, c.key, { locale: l, namespace: ns });
+        if (!own?.has(c.key) && !core?.has(c.key)) add(reg.incompleteLocales.includes(l) || !meta.complete ? 'todo' : 'missing', c.file, c.line, c.key, { locale: l, namespace: ns });
       }
     }
   }

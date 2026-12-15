@@ -352,8 +352,13 @@ export async function seedTeam(k: Kit) {
   for (const [who, type, from, to, decide] of plan) {
     const emp = people[who % Math.max(people.length, 1)];
     if (!emp) continue;
-    const [start, end] = [k.ymd(from), k.ymd(to)];
-    // weekends hold no working day – move a lone weekend day to the Monday after
+    let [start, end] = [k.ymd(from), k.ymd(to)];
+    // A one-day absence must land on a working weekday; move a weekend date to the next Monday.
+    if (start === end) {
+      const weekday = new Date(`${start}T12:00:00Z`).getUTCDay();
+      if (weekday === 0) start = end = k.ymd(from + 1);
+      else if (weekday === 6) start = end = k.ymd(from + 2);
+    }
     const a = await k.call('POST', '/api/hr/absences', { employee_id: emp, type, start_date: start, end_date: end, note: type === 'sick' ? 'Krankmeldung liegt vor' : '' });
     if (a?.id && decide) await k.call('POST', `/api/hr/absences/${a.id}/approve`, { note: 'Viel Erholung!' });
   }

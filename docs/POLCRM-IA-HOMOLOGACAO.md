@@ -5,20 +5,21 @@ Este repositório é o fork de trabalho do GoHyperLevel, adotado como base ofici
 ## Ambientes e isolamento
 
 - **Legado:** aplicação atual em Vercel + Supabase. Permanece ativa, sem alterações nesta migração.
-- **Homologação:** serviço Docker separado, criado pelo Blueprint `render.yaml`, com SQLite em disco persistente `/data`.
+- **Homologação:** serviço Docker separado em um host Linux com volume persistente montado em `/data`; a produção atual continua isolada.
 - **Produção futura:** somente após aprovação dos gates de aceitação e uma operação de cutover separada.
 
 Nunca conecte o banco Supabase de produção à instância GoHyperLevel. Não copie dados reais de clientes para homologação. Não altere DNS ou domínios atuais durante os testes.
 
 ## Criar a homologação
 
-1. No Render, selecione **New → Blueprint** e conecte este repositório.
-2. Revise o serviço `polcrm-ia-staging`; confirme uma única instância e disco persistente de 10 GB montado em `/data`.
-3. Defina `PGHL_BASE_URL` para a URL HTTPS gerada pelo Render.
-4. Defina `PGHL_ADMIN_EMAIL` e `PGHL_ADMIN_PASSWORD` como credenciais exclusivas da homologação. Use uma senha longa e única; não a envie por chat nem a grave no Git.
-5. Confirme que `PGHL_SECRET` foi gerado pelo Render. Não o regenere após o primeiro boot: ele protege sessões e credenciais armazenadas.
-6. Faça o primeiro deploy e valide `/healthz`. Crie o administrador inicial e ative TOTP/2FA.
-7. Não configure gateways de pagamento em modo live, WhatsApp/SMS/e-mail transacional, telefonia, redes sociais ou chaves de IA pagas até os testes de segurança e custo estarem aprovados.
+1. Disponibilize um host Linux com Docker Engine e Docker Compose, um único processo/instância e disco persistente para `/data`.
+2. Aponte um subdomínio exclusivo de homologação para o host; não reutilize `app.polcrmia.com.br` nem `portal.polcrmia.com.br` nesta etapa.
+3. Clone a branch de homologação e configure `.env` a partir de `.env.example`. Defina `PGHL_BASE_URL`, `PGHL_DOMAIN`, `PGHL_SECRET` forte e exclusivo, `PGHL_COMPANY_NAME=SMX` e `PGHL_DATA_DIR=/data`.
+4. Configure o proxy HTTPS (Caddy) e execute `docker compose --profile caddy up -d`. O serviço principal deve permanecer com uma única réplica porque o banco é SQLite.
+5. Valide `/healthz`, crie o administrador inicial no setup e habilite 2FA. Nunca coloque senhas ou tokens no Git ou neste chat.
+6. Não habilite pagamentos reais, WhatsApp/SMS/e-mail transacional, telefonia ou chaves de IA pagas antes dos testes de segurança e dos limites de custo.
+
+**Não há host persistente conectado/provisionado neste momento.** O repositório contém Dockerfile e Compose, mas isso não equivale a uma instância online. Não use Vercel Functions, Cloudflare Workers ou filesystem efêmero como substituto do volume SQLite.
 
 ## Identidade e localização
 
@@ -26,7 +27,7 @@ Nunca conecte o banco Supabase de produção à instância GoHyperLevel. Não co
 - Assistente: **Lyon** (configuração de agente e identidade visual, sem remover atribuições upstream).
 - Localidade: pt-BR; fuso America/Sao_Paulo; moeda BRL onde o módulo suportar.
 - Cores e logotipo devem ser configurados pelo módulo oficial de Appearance/White-Label, mantendo créditos, avisos e link de código-fonte da licença AGPL.
-- A interface upstream é documentada em inglês/alemão; tradução pt-BR é um trabalho separado e deve ser testado módulo por módulo. Não declarar localização completa antes do i18n check e revisão humana.
+- A interface upstream tem alemão e inglês. O pt-BR já cobre `core`, `login`, `shell`, `dashboard`, `contacts`, `deals`, `inbox` e `calendar`. Os demais módulos e mensagens públicas/servidor ainda precisam de tradução. Testar módulo por módulo e não declarar localização completa antes do `i18n:check` e revisão humana.
 
 ## Persistência, backup e rollback
 
@@ -56,4 +57,4 @@ O upstream declara AGPL-3.0-only. Preservar `LICENSE`, `NOTICE`, cabeçalhos e a
 
 ## Situação atual
 
-O fork foi confirmado em `cristianoferreirasmx/GoHyperLevel`, derivado de `BAISESYSTEMS/GoHyperLevel`, versão upstream observada 1.0.77. A branch de customização é `feat/polcrm-ia-branding-staging`. O Blueprint de homologação foi ajustado neste branch; ainda é necessário criar o serviço no Render e fornecer os valores secretos diretamente no painel do provedor.
+O fork foi confirmado em `cristianoferreirasmx/GoHyperLevel`, derivado de `BAISESYSTEMS/GoHyperLevel`, versão upstream observada 1.0.77. A branch atual de homologação é `fix/sqlite-ci-process-isolation` (PR #3 aberta, ainda não aprovada). A imagem Docker passou no smoke test de CI; a suíte completa ainda está em execução. O host persistente ainda precisa ser disponibilizado e configurado.
