@@ -305,7 +305,7 @@ export function parseScreenshot(input: unknown, max = SCREENSHOT_MAX): { mime: s
   if (buf.length > max) throw bad(`Screenshot ist größer als ${Math.round(max / 1024 / 1024)} MB`);
   if (buf.length < 16 || !MAGIC[mime](buf)) throw bad('Dateiinhalt passt nicht zum Bildtyp');
   return { mime, buf };
-}}
+}
 
 // --- rate limits -----------------------------------------------------------------------------------
 
