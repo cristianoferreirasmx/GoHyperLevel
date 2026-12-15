@@ -11,5 +11,8 @@ export default defineConfig({
     maxWorkers: 1,
     minWorkers: 1,
     fileParallelism: false,
+    // Reuse one child process for the entire suite; avoid IPC teardown races
+    // between thousands of SQLite-backed integration tests.
+    poolOptions: { forks: { singleFork: true } },
   },
 });
