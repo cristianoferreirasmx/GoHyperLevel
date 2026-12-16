@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
 import { api, dt } from '../api';
 import { Badge, CodeBox, Field, Input, MergeHint, Select, Spinner, Textarea, act, confirmAsk, useLoad } from '../ui';
@@ -14,6 +14,89 @@ const EMPTY_FORM = { wa_phone_number_id: '', wa_business_account_id: '', wa_toke
 function ResultLine({ r }: { r?: Result }) {
   if (!r) return null;
   return <div className={`meta-result ${r.ok ? 'ok' : 'err'}`}>{r.ok ? <><Icon name="ok" size={14} /> {r.info}</> : <><Icon name="fail" size={14} /> {r.error}</>}</div>;
+}
+
+
+/** Meta Embedded Signup v4: authorization happens in Meta's popup; tokens never reach the browser. */
+function EmbeddedWhatsAppSignup() {
+  const cfg = useLoad(() => api.get<{ enabled: boolean; app_id: string; config_id: string }>('/api/settings/meta/embedded-signup/config'), []);
+  const [state, setState] = useState('');
+  const codeRef = useRef('');
+  const assetsRef = useRef<{ waba_id: string; phone_number_id: string } | null>(null);
+  const completingRef = useRef(false);
+
+  const complete = async () => {
+    const assets = assetsRef.current;
+    if (!codeRef.current || !assets?.waba_id || !assets.phone_number_id || completingRef.current) return;
+    completingRef.current = true;
+    setState('Validando a conta e ativando o WhatsApp…');
+    const result = await act(() => api.post('/api/settings/meta/embedded-signup/complete', {
+      code: codeRef.current, waba_id: assets.waba_id, phone_number_id: assets.phone_number_id,
+    }), 'WhatsApp conectado');
+    setState(result ? 'WhatsApp conectado.' : 'Não foi possível concluir. Reinicie a conexão pelo botão.');
+    completingRef.current = false;
+    codeRef.current = '';
+    assetsRef.current = null;
+  };
+
+  useEffect(() => {
+    if (!cfg.data?.enabled || !cfg.data.app_id) return;
+    const w = window as any;
+    const init = () => w.FB?.init({ appId: cfg.data!.app_id, cookie: true, xfbml: false, version: 'v26.0' });
+    if (w.FB) init();
+    else {
+      w.fbAsyncInit = init;
+      if (!document.getElementById('facebook-jssdk')) {
+        const script = document.createElement('script');
+        script.id = 'facebook-jssdk'; script.async = true; script.defer = true;
+        script.crossOrigin = 'anonymous';
+        script.src = 'https://connect.facebook.net/en_US/sdk.js';
+        document.head.appendChild(script);
+      }
+    }
+    const onMessage = (event: MessageEvent) => {
+      let host = '';
+      try { host = new URL(event.origin).hostname; } catch { return; }
+      if (host !== 'facebook.com' && !host.endsWith('.facebook.com')) return;
+      let payload: any;
+      try { payload = typeof event.data === 'string' ? JSON.parse(event.data) : event.data; } catch { return; }
+      if (payload?.type !== 'WA_EMBEDDED_SIGNUP') return;
+      if (payload.event === 'CANCEL') { setState('Conexão cancelada no Meta.'); return; }
+      if (payload.event === 'ERROR') { setState('Meta informou um erro durante a autorização. Tente novamente.'); return; }
+      if (payload.event === 'FINISH' || payload.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
+        const data = payload.data ?? {};
+        if (data.waba_id && data.phone_number_id) assetsRef.current = { waba_id: String(data.waba_id), phone_number_id: String(data.phone_number_id) };
+        void complete();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [cfg.data?.enabled, cfg.data?.app_id]);
+
+  const connect = () => {
+    const fb = (window as any).FB;
+    if (!fb) { setState('O login seguro do Meta ainda está carregando. Tente novamente em alguns segundos.'); return; }
+    codeRef.current = ''; assetsRef.current = null; completingRef.current = false;
+    setState('Aguardando autorização do Meta…');
+    fb.login((response: any) => {
+      const code = response?.authResponse?.code;
+      if (code) { codeRef.current = String(code); void complete(); }
+      else if (response?.status !== 'connected') setState('Autorização não concluída. Você pode tentar novamente.');
+    }, {
+      config_id: cfg.data!.config_id, response_type: 'code', override_default_response_type: true,
+      extras: { setup: {} },
+    });
+  };
+
+  if (cfg.loading) return <p className="muted small">Carregando conexão segura do WhatsApp…</p>;
+  if (!cfg.data?.enabled) return <p className="muted small">Conexão automática indisponível: a agência precisa configurar as credenciais e a configuração v4 da Meta no servidor. A conexão manual permanece disponível.</p>;
+  return <div className="card" style={{ marginBottom: 12 }}>
+    <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div><b>Conectar com a Meta</b><p className="muted small">Autorize sua conta e selecione o número sem copiar tokens ou IDs.</p></div>
+      <button className="btn" onClick={connect}>Conectar WhatsApp</button>
+    </div>
+    {state && <p className="muted small" role="status">{state}</p>}
+  </div>;
 }
 
 export function MetaSettings() {
@@ -101,6 +184,7 @@ export function MetaSettings() {
             </span>
             {status(d.whatsapp.configured, d.whatsapp.display_phone || undefined)}
           </h2>
+          <EmbeddedWhatsAppSignup />
           {d.whatsapp.verified_name && <p className="muted small">Anzeigename: {d.whatsapp.verified_name}</p>}
           <Field label="Telefonnummer-ID" hint="WhatsApp → API-Einrichtung: „Phone number ID“ (nicht die Telefonnummer selbst)">
             <Input value={f.wa_phone_number_id} onChange={(v) => set({ wa_phone_number_id: v })} placeholder="z. B. 106540352242922" inputMode="numeric" />
