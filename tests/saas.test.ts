@@ -227,7 +227,7 @@ describe('SaaS mode', () => {
     starter = r.data;
     expect(starter).toMatchObject({ name: 'Starter', price_month_cents: 4900, price_year_cents: 49000, sync_error: '', intervals: ['month', 'year'] });
     expect(starter.stripe_product_id).toMatch(/^prod_/);
-    expect(store.prices.get(starter.stripe_price_month)).toMatchObject({ unit_amount: 4900, currency: 'eur', recurring: { interval: 'month' } });
+    expect(store.prices.get(starter.stripe_price_month)).toMatchObject({ unit_amount: 4900, currency: 'brl', recurring: { interval: 'month' } });
     expect(store.prices.get(starter.stripe_price_year)).toMatchObject({ unit_amount: 49000, recurring: { interval: 'year' } });
 
     pro = (await t.api.post('/api/saas/plans', { name: 'Pro', price_month: 99, features: ['dashboard', 'conversations', 'contacts', 'courses', 'funnels', 'payments'], limits: { emails: 2 }, overage: { emails: 'bill' }, markup_percent: null, sort: 2 })).data;
