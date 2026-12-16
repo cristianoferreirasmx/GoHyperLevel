@@ -2,6 +2,7 @@ import type { App, Module } from '../core/app.js';
 import { HttpError, bad, notFound, str } from '../core/http.js';
 import { render } from '../core/template.js';
 import { id, now } from '../core/util.js';
+import { isSealed, openIfSealed, sealSecret } from '../core/secrets.js';
 import { postiz, postizBase, type PostizConfig } from '../services/postiz.js';
 
 /**
@@ -43,7 +44,14 @@ export function postizConfig(app: App): PostizConfig | null {
   const row = app.db.get('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
   const v = row ? JSON.parse(row.value) : {};
   const url = v.url || process.env.PGHL_POSTIZ_URL || '';
-  const api_key = v.api_key || process.env.PGHL_POSTIZ_KEY || '';
+  const rawKey = typeof v.api_key === 'string' ? v.api_key : '';
+  const savedKey = rawKey ? openIfSealed(app, rawKey) : '';
+  // Older releases stored the agency API key as plaintext. Re-seal it on first read; never return it to the client.
+  if (rawKey && savedKey && !isSealed(rawKey)) {
+    const next = { ...v, api_key: sealSecret(app, savedKey) };
+    app.db.run('UPDATE agency_settings SET value = ? WHERE key = ?', JSON.stringify(next), 'postiz');
+  }
+  const api_key = savedKey || process.env.PGHL_POSTIZ_KEY || '';
   return url && api_key ? { url, api_key } : null;
 }
 
@@ -253,9 +261,11 @@ export const socialModule: Module = {
         if (url && !/^https:\/\/[^/\s]+/.test(url)) throw bad('Adresse mit https:// angeben');
         next.url = url;
       }
-      if (ctx.body.api_key) next.api_key = str(ctx.body.api_key, 'API-Schlüssel', { max: 300 });
-      if (next.url && next.api_key) {
-        const ok = await postiz<any>({ url: next.url, api_key: next.api_key }, 'GET', '/is-connected');
+      const submittedKey = ctx.body.api_key ? str(ctx.body.api_key, 'API-Schlüssel', { max: 300 }) : '';
+      if (submittedKey) next.api_key = sealSecret(app, submittedKey);
+      const testKey = submittedKey || postizConfig(app)?.api_key || '';
+      if (next.url && testKey) {
+        const ok = await postiz<any>({ url: next.url, api_key: testKey }, 'GET', '/is-connected');
         if (!ok?.connected) throw bad('Postiz meldet: Schlüssel nicht verbunden');
       }
       db.run('INSERT INTO agency_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'postiz', JSON.stringify(next));
@@ -280,8 +290,6 @@ export const socialModule: Module = {
         channels: await channelsOf(ctx.locationId, ctx.query.get('refresh') === '1'),
         providers: PROVIDERS,
         connectable: CONNECTABLE,
-        // The Postiz address only for the agency (clients see the white-labelled planner).
-        postiz_url: ctx.user?.role === 'admin' ? postizBase(cfg.url) : undefined,
       };
     });
     router.get('/api/social/posts', 'location', async (ctx) => {
@@ -331,8 +339,10 @@ export const socialModule: Module = {
       const cfg = cfgOrFail();
       if (!CONNECTABLE.includes(ctx.params.provider)) throw bad('Diese Plattform lässt sich hier nicht verbinden');
       const known = (await allChannels(true)).map((i) => i.id);
-      const r = await postiz<any>(cfg, 'GET', `/social/${encodeURIComponent(ctx.params.provider)}`);
-      if (!r?.url) throw new HttpError(502, 'Postiz hat keinen Login-Link geliefert');
+      const redirectUrl = new URL('/app/social?postiz=connected', app.baseUrl()).toString();
+      // This is the customer onboarding endpoint. GET /social/:provider is for an operator's own Postiz session.
+      const r = await postiz<any>(cfg, 'POST', '/integrations/connect', { integration: ctx.params.provider, redirectUrl });
+      if (!r?.url) throw new HttpError(502, 'Postiz hat keinen Verbindungslink geliefert');
       db.insert('social_connects', { id: id(), location_id: ctx.locationId, provider: ctx.params.provider, known, created_at: now() });
       return { url: r.url };
     });
