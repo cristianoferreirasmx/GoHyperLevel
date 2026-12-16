@@ -19,7 +19,7 @@ function ResultLine({ r }: { r?: Result }) {
 
 /** Meta Embedded Signup v4: authorization happens in Meta's popup; tokens never reach the browser. */
 function EmbeddedWhatsAppSignup() {
-  const cfg = useLoad(() => api.get<{ enabled: boolean; app_id: string; config_id: string }>('/api/settings/meta/embedded-signup/config'), []);
+  const cfg = useLoad(() => api.get<{ enabled: boolean; app_id: string; config_id: string; api_version: string }>('/api/settings/meta/embedded-signup/config'), []);
   const [state, setState] = useState('');
   const codeRef = useRef('');
   const assetsRef = useRef<{ waba_id: string; phone_number_id: string } | null>(null);
@@ -42,7 +42,7 @@ function EmbeddedWhatsAppSignup() {
   useEffect(() => {
     if (!cfg.data?.enabled || !cfg.data.app_id) return;
     const w = window as any;
-    const init = () => w.FB?.init({ appId: cfg.data!.app_id, cookie: true, xfbml: false, version: 'v26.0' });
+    const init = () => w.FB?.init({ appId: cfg.data!.app_id, cookie: true, xfbml: false, version: cfg.data!.api_version });
     if (w.FB) init();
     else {
       w.fbAsyncInit = init;
