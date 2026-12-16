@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { SESSION_COOKIE, type App, type Module } from '../core/app.js';
 import { parseRows } from '../core/db.js';
 import { contentMatches, extFor } from '../core/files.js';
-import { HttpError, bad, notFound, str, text, type Ctx } from '../core/http.js';
-import { cleanPermissions, visibleLocations } from '../core/permissions.js';
+import { HttpError, bad, html, notFound, redirect, str, text, type Ctx } from '../core/http.js';
+import { cleanPermissions, PERMISSIONS, visibleLocations } from '../core/permissions.js';
+import { publicPage } from '../core/page.js';
+import { escapeHtml } from '../core/template.js';
 import { isValidTz } from '../core/time.js';
 import { hashPassword, hashPasswordAsync, id, needsRehash, now, sha256, token, verifyPasswordAsync } from '../core/util.js';
 import { openIfSealed, sealSecret, sealSettings } from '../core/secrets.js';
@@ -16,6 +18,15 @@ import { forgetUser } from '../services/user-erase.js';
 
 const SESSION_DAYS = 30;
 const loginAttempts = new Map<string, { n: number; until: number }>();
+const signupAttempts = new Map<string, number[]>();
+function signupThrottled(ip: string): boolean {
+  const nowMs = Date.now();
+  const recent = (signupAttempts.get(ip) ?? []).filter((at) => nowMs - at < 60 * 60_000);
+  recent.push(nowMs);
+  signupAttempts.set(ip, recent);
+  if (signupAttempts.size > 50_000) signupAttempts.clear();
+  return recent.length > 5;
+}
 
 /** Settings fields whose values are secrets: never sent back to the browser. */
 const SECRET_KEYS = ['pass', 'password', 'authToken', 'apiKey', 'secret', 'token', 'inbound_key'];
@@ -176,6 +187,53 @@ export const coreModule: Module = {
   register(app) {
     const { db, router } = app;
     const uploadDir = join(app.config.dataDir, 'uploads');
+
+    // --- public customer registration --------------------------------------
+    // A customer is always a location-scoped member, never an agency-wide admin.
+    router.get('/signup', 'public', () => html(publicPage({
+      title: 'Criar conta | POLCRM IA',
+      description: 'Crie sua empresa e comece a usar o POLCRM IA.',
+      body: `<div class="wrap"><div class="card" style="max-width:520px;margin:auto">
+        <h1>Criar minha conta</h1>
+        <p class="muted">Cadastre sua empresa para começar a usar o POLCRM IA.</p>
+        <form method="post" action="/signup">
+          <label for="company">Nome da empresa</label><input id="company" name="company" required maxlength="120" autocomplete="organization">
+          <label for="name">Seu nome</label><input id="name" name="name" required maxlength="120" autocomplete="name">
+          <label for="email">E-mail</label><input id="email" name="email" type="email" required maxlength="320" autocomplete="email">
+          <label for="password">Senha (mínimo 8 caracteres)</label><input id="password" name="password" type="password" required minlength="8" maxlength="1024" autocomplete="new-password">
+          <div style="position:absolute;left:-10000px" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+          <button type="submit" style="width:100%;margin-top:20px">Criar conta</button>
+        </form>
+        <p class="muted" style="text-align:center;margin-bottom:0">Já tem uma conta? <a href="/app">Entrar</a></p>
+      </div></div>`,
+    })));
+
+    router.post('/signup', 'public', async (ctx) => {
+      const body = ctx.body ?? {};
+      // Honeypot and per-IP throttle protect the public endpoint from basic automated abuse.
+      if (String(body.website ?? '').trim()) return redirect('/app', 303);
+      if (signupThrottled(ctx.ip)) throw new HttpError(429, 'Muitas tentativas de cadastro. Tente novamente mais tarde.');
+      const company = str(body.company, 'Empresa', { required: true, max: 120 }).trim();
+      const name = str(body.name, 'Nome', { required: true, max: 120 }).trim();
+      const email = str(body.email, 'E-mail', { required: true, max: 320 }).trim().toLowerCase();
+      const password = String(body.password ?? '');
+      if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$/.test(email)) throw bad('Informe um e-mail válido.');
+      if (password.length < 8 || password.length > 1024) throw bad('A senha deve ter entre 8 e 1024 caracteres.');
+      if (db.get('SELECT id FROM users WHERE email = ?', email)) throw new HttpError(409, 'Este e-mail já possui cadastro. Entre na sua conta ou use outro e-mail.');
+      const passwordHash = await hashPasswordAsync(password);
+      // Recheck after the async hash to avoid duplicate-email races.
+      if (db.get('SELECT id FROM users WHERE email = ?', email)) throw new HttpError(409, 'Este e-mail já possui cadastro. Entre na sua conta ou use outro e-mail.');
+      const loc = createLocation(db, company, 'America/Sao_Paulo', { email });
+      const user = {
+        id: id(), email, name, password_hash: passwordHash, role: 'member',
+        locations: JSON.stringify([loc.id]),
+        permissions: JSON.stringify(cleanPermissions(Object.keys(PERMISSIONS))),
+        created_at: now(),
+      };
+      db.insert('users', user);
+      startSession(ctx, app, user.id);
+      return redirect('/app', 303);
+    });
 
     // --- auth ---------------------------------------------------------------
     router.get('/api/auth/status', 'public', () => ({
