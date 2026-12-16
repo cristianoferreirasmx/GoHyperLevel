@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import { join } from 'node:path';
 import type { App } from '../core/app.js';
 import { toCsv } from '../core/csv.js';
+import { extFor } from '../core/files.js';
 import { isSealed } from '../core/secrets.js';
 import { now } from '../core/util.js';
 import { buildZip } from './acc-datev.js';
@@ -230,6 +231,18 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
   // Files first: they are found through the rows that are about to go.
   const dirs = [...FILE_DIRS, ...DERIVED_DIRS].filter((d) => !(keep.has('uploads') && (d === 'uploads' || d === 'uploads-opt')));
   const doomed = matchingFiles(app, fileTokens(app, scopes, dirs), dirs);
+  // HR files are named from hr_documents.id + the MIME extension. Keep this explicit as a
+  // second path: it makes the privacy guarantee independent of generic filename-token heuristics.
+  const hrDocuments = scopes.find((s) => s.name === 'hr_documents');
+  if (hrDocuments) {
+    for (const doc of app.db.all<{ id: string; mime: string }>(`SELECT id, mime FROM hr_documents WHERE ${hrDocuments.where}`)) {
+      if (!SAFE_ID.test(doc.id)) continue;
+      const rel = `hr-docs/${doc.id}${extFor(doc.mime)}`;
+      if (existsSync(join(app.config.dataDir, rel)) && !doomed.some((f) => f.rel === rel)) {
+        doomed.push({ rel, size: statSync(join(app.config.dataDir, rel)).size, top: rel });
+      }
+    }
+  }
   let rows = 0;
   app.db.tx(() => {
     app.db.raw.exec('PRAGMA defer_foreign_keys = ON');
