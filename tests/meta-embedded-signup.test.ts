@@ -54,7 +54,7 @@ afterAll(async () => {
   }
 });
 
-describe('Meta Embedded Signup v4', () => {
+describe('Meta Embedded Signup v5', () => {
   it('exposes only public app configuration and reports disabled when agency credentials are absent', async () => {
     const r = await t.api.get('/api/settings/meta/embedded-signup/config');
     expect(r.status).toBe(200);
