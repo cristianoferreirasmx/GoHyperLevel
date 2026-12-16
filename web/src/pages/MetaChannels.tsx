@@ -85,7 +85,7 @@ function EmbeddedWhatsAppSignup() {
       else if (response?.status !== 'connected') setState('Autorização não concluída. Você pode tentar novamente.');
     }, {
       config_id: cfg.data!.config_id, response_type: 'code', override_default_response_type: true,
-      extras: { version: 'v5', setup: {} },
+      extras: { version: 'v5', setup: {}, features: [{ name: 'whatsapp_business_app_onboarding', enabled: false }] },
     });
   };
 
