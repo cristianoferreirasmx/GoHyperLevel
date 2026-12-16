@@ -270,9 +270,16 @@ export const socialModule: Module = {
       // location_ids replaces the whole list; location_id (single) stays supported.
       const ids: string[] = Array.isArray(ctx.body.location_ids) ? ctx.body.location_ids.map(String) : ctx.body.location_id ? [String(ctx.body.location_id)] : [];
       for (const l of ids) if (!app.location(l)) throw notFound('Sub-Account nicht gefunden');
-      db.run('DELETE FROM social_channels WHERE integration_id = ?', ctx.params.id);
-      for (const l of new Set(ids)) db.run('INSERT INTO social_channels (integration_id, location_id, assigned_at) VALUES (?, ?, ?)', ctx.params.id, l, now());
-      return { ok: true, location_ids: [...new Set(ids)] };
+      // Replace the complete assignment atomically. If any insert fails (for example, a
+      // foreign-key/constraint error), the previous valid tenant mapping must remain intact.
+      const uniqueIds = [...new Set(ids)];
+      db.tx(() => {
+        db.run('DELETE FROM social_channels WHERE integration_id = ?', ctx.params.id);
+        for (const locationId of uniqueIds) {
+          db.run('INSERT INTO social_channels (integration_id, location_id, assigned_at) VALUES (?, ?, ?)', ctx.params.id, locationId, now());
+        }
+      });
+      return { ok: true, location_ids: uniqueIds };
     });
 
     // --- the planner of one sub-account ------------------------------------------------
