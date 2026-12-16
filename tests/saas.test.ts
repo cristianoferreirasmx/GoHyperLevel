@@ -304,7 +304,7 @@ describe('SaaS mode', () => {
     const doneText = await done.text();
     expect(doneText).toContain('mia@muster.de');
     expect(doneText).not.toContain('/invite/');
-    expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE id = ?', signupId)?.invite_delivery).toBe('sent');
+    expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE session_id = ?', sessionId)?.invite_delivery).toBe('sent');
     const other = await t.api.raw(`/signup/done?session_id=${sessionId}`, { redirect: 'manual' });
     expect(other.status).toBe(200);
     expect(await other.text()).not.toContain('/invite/');
