@@ -554,6 +554,13 @@ describe('SaaS mode', () => {
     expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE email = ?', 'gratis@x.de')?.invite_delivery).toBe('sent');
     const freeInvitePath = freeMail.text.match(/http:\/\/localhost(\/invite\/[A-Za-z0-9_-]+)/)![1];
     expect((await t.api.raw(freeInvitePath)).status).toBe(200);
+    const signupId = t.app.db.get('SELECT id FROM saas_signups WHERE email = ?', 'gratis@x.de')!.id;
+    const resent = await t.api.post(`/api/saas/signups/${signupId}/invite`);
+    expect(resent.status).toBe(200);
+    expect(resent.data.mail).toBe('sent');
+    expect((await t.api.raw(freeInvitePath)).status).toBe(410);
+    const replacementPath = new URL(resent.data.url).pathname;
+    expect((await t.api.raw(replacementPath)).status).toBe(200);
     const loc = t.app.db.get('SELECT id, timezone FROM locations WHERE name = ?', 'Gratis GmbH')!;
     expect(loc.timezone).toBe('America/Sao_Paulo');
     expect(t.app.db.get('SELECT * FROM saas_subscriptions WHERE location_id = ?', loc.id)).toMatchObject({ billing: 'manual', status: 'active', plan_id: free.id });
