@@ -530,6 +530,19 @@ describe('SaaS mode', () => {
     }
   });
 
+  it('rate limits repeated signup attempts for the same e-mail across requests', async () => {
+    const free = (await t.api.post('/api/saas/plans', { name: 'Limite por e-mail', features: ['dashboard', 'contacts'], limits: { contacts: 10 } })).data;
+    const payload = new URLSearchParams({ plan: free.id, company: 'Limite Ltda', email: 'limite-email@x.de' }).toString();
+    const post = () => t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: payload, redirect: 'manual' });
+    await post();
+    await post();
+    await post();
+    await post();
+    await post();
+    const blocked = await post();
+    expect(blocked.status).toBe(429);
+  });
+
   it('lets free plans sign up without Stripe and refuses closed signups', async () => {
     const free = (await t.api.post('/api/saas/plans', { name: 'Gratis', features: ['dashboard', 'contacts'], limits: { contacts: 50 } })).data;
     expect(free.free).toBe(true);
@@ -541,7 +554,8 @@ describe('SaaS mode', () => {
     expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE email = ?', 'gratis@x.de')?.invite_delivery).toBe('sent');
     const freeInvitePath = freeMail.text.match(/http:\/\/localhost(\/invite\/[A-Za-z0-9_-]+)/)![1];
     expect((await t.api.raw(freeInvitePath)).status).toBe(200);
-    const loc = t.app.db.get('SELECT id FROM locations WHERE name = ?', 'Gratis GmbH')!;
+    const loc = t.app.db.get('SELECT id, timezone FROM locations WHERE name = ?', 'Gratis GmbH')!;
+    expect(loc.timezone).toBe('America/Sao_Paulo');
     expect(t.app.db.get('SELECT * FROM saas_subscriptions WHERE location_id = ?', loc.id)).toMatchObject({ billing: 'manual', status: 'active', plan_id: free.id });
     // Honeypot: looks fine, does nothing.
     await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Bot', email: 'bot@x.de', website: 'spam' }).toString() });
