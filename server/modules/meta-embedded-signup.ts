@@ -51,8 +51,8 @@ export const metaEmbeddedSignupModule: Module = {
       const c = config();
       const code = str(ctx.body.code, 'Código de autorização', { required: true, max: 4096 });
       const wabaId = str(ctx.body.waba_id, 'WABA ID', { required: true, max: 40 });
-      const phoneId = str(ctx.body.phone_number_id, 'Phone Number ID', { required: true, max: 40 });
-      if (!/^\\d{3,40}$/.test(wabaId) || !/^\\d{3,40}$/.test(phoneId)) throw bad('Identificadores Meta inválidos');
+      let phoneId = str(ctx.body.phone_number_id, 'Phone Number ID', { max: 40 });
+      if (!/^\\d{3,40}$/.test(wabaId) || (phoneId && !/^\\d{3,40}$/.test(phoneId))) throw bad('Identificadores Meta inválidos');
 
       // OAuth codes are single-use and expire quickly. Exchange immediately; never send the app secret to the browser.
       const exchange = new URL(`https://graph.facebook.com/${c.apiVersion}/oauth/access_token`);
@@ -65,8 +65,10 @@ export const metaEmbeddedSignupModule: Module = {
 
       // Trust the granted token, not browser postMessage IDs: confirm the selected number is in this WABA.
       const phoneList = await graph(c.apiVersion, `${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name`, accessToken);
-      const phone = (Array.isArray(phoneList?.data) ? phoneList.data : []).find((item: any) => String(item?.id) === phoneId);
-      if (!phone) throw new HttpError(403, 'O número informado não pertence à conta WhatsApp autorizada');
+      const numbers = Array.isArray(phoneList?.data) ? phoneList.data : [];
+      if (!phoneId && numbers.length === 1) phoneId = String(numbers[0].id);
+      const phone = numbers.find((item: any) => String(item?.id) === phoneId);
+      if (!phone) throw new HttpError(phoneId ? 403 : 409, phoneId ? 'O número informado não pertence à conta WhatsApp autorizada' : 'A Meta não informou o número e a conta possui vários números. Reconecte e selecione o número desejado.');
 
       // Subscribe before persisting the connection. If Meta rejects, the client can restart signup safely.
       await graph(c.apiVersion, `${wabaId}/subscribed_apps`, accessToken, 'POST');
