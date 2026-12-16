@@ -561,6 +561,15 @@ describe('SaaS mode', () => {
     expect((await t.api.raw(freeInvitePath)).status).toBe(410);
     const replacementPath = new URL(resent.data.url).pathname;
     expect((await t.api.raw(replacementPath)).status).toBe(200);
+    const previousMailer = t.app.services.saasMailer;
+    t.app.services.saasMailer = async () => ({ status: 'logged' });
+    try {
+      const failedResend = await t.api.post(`/api/saas/signups/${signupId}/invite`);
+      expect(failedResend.data.mail).toBe('logged');
+      expect((await t.api.raw(replacementPath)).status).toBe(200);
+    } finally {
+      t.app.services.saasMailer = previousMailer;
+    }
     const loc = t.app.db.get('SELECT id, timezone FROM locations WHERE name = ?', 'Gratis GmbH')!;
     expect(loc.timezone).toBe('America/Sao_Paulo');
     expect(t.app.db.get('SELECT * FROM saas_subscriptions WHERE location_id = ?', loc.id)).toMatchObject({ billing: 'manual', status: 'active', plan_id: free.id });
