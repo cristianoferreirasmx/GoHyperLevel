@@ -64,10 +64,6 @@ export const socialModule: Module = {
       CREATE TABLE social_channels (
         integration_id TEXT PRIMARY KEY, location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE, assigned_at TEXT NOT NULL
       );
-      CREATE TABLE social_connects (
-        id TEXT PRIMARY KEY, location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE, provider TEXT NOT NULL,
-        known TEXT NOT NULL, created_at TEXT NOT NULL
-      );
       CREATE TABLE social_posts (
         id TEXT PRIMARY KEY, location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE, postiz_ids TEXT NOT NULL,
         integration_ids TEXT NOT NULL, content TEXT NOT NULL, type TEXT NOT NULL, publish_at TEXT NOT NULL,
@@ -113,17 +109,9 @@ export const socialModule: Module = {
       const cfg = cfgOrFail();
       if (fresh) dropCache('integrations');
       const list: any[] = await cached('integrations', TTL.integrations, () => postiz(cfg, 'GET', '/integrations'));
-      const assigned = new Set(db.all('SELECT integration_id FROM social_channels').map((r) => r.integration_id));
-      const since = new Date(Date.now() - 60 * 60_000).toISOString();
-      db.run('DELETE FROM social_connects WHERE created_at < ?', since);
-      for (const c of db.all('SELECT * FROM social_connects ORDER BY created_at')) {
-        const known = new Set(JSON.parse(c.known));
-        const added = list.find((i) => !assigned.has(i.id) && !known.has(i.id) && i.identifier === c.provider);
-        if (!added) continue;
-        db.run('INSERT OR IGNORE INTO social_channels (integration_id, location_id, assigned_at) VALUES (?, ?, ?)', added.id, c.location_id, now());
-        db.run('DELETE FROM social_connects WHERE id = ?', c.id);
-        assigned.add(added.id);
-      }
+      // Postiz's connect-link redirect does not return a trustworthy integration ID.
+      // Never infer tenant ownership from a before/after snapshot: concurrent or manual
+      // connections can otherwise leak one company's channel into another company.
       return list;
     };
     const channelsOf = async (locationId: string, fresh = false) => {
@@ -340,13 +328,14 @@ export const socialModule: Module = {
     router.post('/api/social/connect/:provider', 'location', async (ctx) => {
       const cfg = cfgOrFail();
       if (!CONNECTABLE.includes(ctx.params.provider)) throw bad('Diese Plattform lässt sich hier nicht verbinden');
-      const known = (await allChannels(true)).map((i) => i.id);
       const redirectUrl = new URL('/app/social?postiz=connected', app.baseUrl()).toString();
-      // This is the customer onboarding endpoint. GET /social/:provider is for an operator's own Postiz session.
+      // This is the customer onboarding endpoint. Postiz currently redirects without
+      // a canonical integration ID, so assignment is deliberately left to an agency
+      // admin. A future Postiz callback extension can safely automate this with a
+      // signed, one-time integration ID; snapshot-diff matching is not tenant-safe.
       const r = await postiz<any>(cfg, 'POST', '/integrations/connect', { integration: ctx.params.provider, redirectUrl });
       if (!r?.url) throw new HttpError(502, 'Postiz hat keinen Verbindungslink geliefert');
-      db.insert('social_connects', { id: id(), location_id: ctx.locationId, provider: ctx.params.provider, known, created_at: now() });
-      return { url: r.url };
+      return { url: r.url, pending_assignment: true };
     });
   },
 };
