@@ -29,8 +29,8 @@ const USAGE: [string, string][] = [
 const EVENT_LABEL: Record<string, string> = {
   signup: 'Neue Anmeldung',
   subscribed: 'Abo gestartet',
-  plan_assigned: 'Tarif vergeben',
-  plan_changed: 'Tarif geändert',
+  plan_assigned: 'Plano atribuído',
+  plan_changed: 'Plano alterado',
   plan_removed: 'Tarif entfernt',
   past_due: 'Zahlung offen',
   paused: 'Pausiert',
@@ -195,23 +195,23 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <Field label="Moeda">
@@ -224,51 +224,51 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
         <Field label={`Preço por ano (${currencySymbol})`} hint="vazio = sem cobrança anual">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -407,7 +407,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -440,7 +440,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -780,30 +780,30 @@ export function SaasAdmin() {
  : f.currency === 'EUR' ? '€' : 'R
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <div className="grid3">
@@ -813,51 +813,51 @@ export function SaasAdmin() {
         <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -996,7 +996,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -1029,7 +1029,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -1370,30 +1370,30 @@ export function SaasAdmin() {
   const save = async () => {
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <div className="grid3">
@@ -1403,51 +1403,51 @@ export function SaasAdmin() {
         <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -1586,7 +1586,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -1619,7 +1619,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -1958,30 +1958,30 @@ export function SaasAdmin() {
 }
  : f.currency === 'EUR' ? '€' : 'R
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <Field label="Moeda">
@@ -1994,51 +1994,51 @@ export function SaasAdmin() {
         <Field label={`Preço por ano (${currencySymbol})`} hint="vazio = sem cobrança anual">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -2177,7 +2177,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -2210,7 +2210,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -2550,30 +2550,30 @@ export function SaasAdmin() {
  : f.currency === 'EUR' ? '€' : 'R
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <div className="grid3">
@@ -2583,51 +2583,51 @@ export function SaasAdmin() {
         <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -2766,7 +2766,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -2799,7 +2799,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -3140,30 +3140,30 @@ export function SaasAdmin() {
   const save = async () => {
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <div className="grid3">
@@ -3173,51 +3173,51 @@ export function SaasAdmin() {
         <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -3356,7 +3356,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -3389,7 +3389,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -3730,30 +3730,30 @@ export function SaasAdmin() {
   const save = async () => {
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <Field label="Moeda">
@@ -3766,51 +3766,51 @@ export function SaasAdmin() {
         <Field label={`Preço por ano (${currencySymbol})`} hint="vazio = sem cobrança anual">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -3949,7 +3949,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -3982,7 +3982,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -4322,30 +4322,30 @@ export function SaasAdmin() {
  : f.currency === 'EUR' ? '€' : 'R
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <div className="grid3">
@@ -4355,51 +4355,51 @@ export function SaasAdmin() {
         <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -4538,7 +4538,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -4571,7 +4571,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
@@ -4912,30 +4912,30 @@ export function SaasAdmin() {
   const save = async () => {
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
-      <Field label="Name *">
+      <Field label="Nome *">
         <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
       <div className="grid3">
@@ -4945,51 +4945,51 @@ export function SaasAdmin() {
         <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
       <div className="actions">
-        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Auf der Anmeldeseite zeigen (sonst nur per Link ?plan=…)" />
-        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktiv (buchbar)" />
+        <Check checked={f.public} onChange={(v) => setF({ ...f, public: v })} label="Exibir na página de cadastro (senão, somente por link ?plan=…)" />
+        <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Ativo (disponível para contratação)" />
       </div>
 
-      <h4>Bereiche im Tarif</h4>
+      <h4>Recursos incluídos no plano</h4>
       {perms.data ? (
         <div className="grid3">
           {Object.entries(perms.data).map(([k, label]) => (
-            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (immer)` : label} />
+            <Check key={k} checked={k === 'settings' || f.features.includes(k)} onChange={(on) => k !== 'settings' && setF({ ...f, features: on ? [...f.features, k] : f.features.filter((x: string) => x !== k) })} label={k === 'settings' ? `${label} (sempre)` : label} />
           ))}
         </div>
       ) : (
         <Spinner />
       )}
 
-      <MoreFields id="saas-plan-limits" label="Snapshot, Limits und Mehrverbrauch" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
-      <Field label="Snapshot für neue Konten" hint="Startpaket (Websites, Formulare, Workflows …); leer = Standard aus den Einstellungen">
-        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Standard" />
+      <MoreFields id="saas-plan-limits" label="Modelo inicial, limites e excedentes" values={[f.snapshot_id, Object.values(f.limits).some((x) => x !== '' && x != null), Object.values(f.overage).includes('bill'), f.markup_percent]}>
+      <Field label="Modelo para novas contas" hint="Pacote inicial (sites, formulários e automações); vazio = padrão das configurações">
+        <Select value={f.snapshot_id} onChange={(v) => setF({ ...f, snapshot_id: v })} options={(snaps.data ?? []).map((s) => [s.id, s.name] as [string, string])} placeholder="Padrão" />
       </Field>
-      <h4>Limits</h4>
+      <h4>Limites</h4>
       <p className="muted small" style={{ marginTop: 0 }}>
-        Leer = unbegrenzt. Kontakte, Nutzer, Funnels und Kurse werden beim Anlegen geprüft; E-Mails, SMS und KI-Aufrufe zählen je Kalendermonat.
+        Vazio = ilimitado. Contatos, usuários, páginas e cursos são verificados na criação; e-mails, SMS e chamadas de IA contam por mês.
       </p>
       <div className="grid3">
         {LIMIT_LABELS.map(([k, label]) => (
           <Field key={k} label={label}>
-            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="unbegrenzt" />
+            <Input type="number" min={0} value={f.limits[k]} onChange={(v) => setF({ ...f, limits: { ...f.limits, [k]: v } })} placeholder="ilimitado" />
           </Field>
         ))}
       </div>
 
-      <h4>Mehrverbrauch (E-Mails, SMS, KI)</h4>
+      <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
           <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
-            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'sperren'], ['bill', 'weiterberechnen (Stripe)']]} />
+            <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
       </div>
-      <Field label="Aufschlag auf deine Kosten (%)" hint={`leer = Standard (${settings.markup_percent} %). Deine Kosten je Stück stehen unter Einstellungen.`}>
+      <Field label="Margem sobre seu custo (%)" hint={`vazio = padrão (${settings.markup_percent}%). Seus custos unitários ficam nas configurações.`}>
         <Input type="number" min={0} value={f.markup_percent} onChange={(v) => setF({ ...f, markup_percent: v })} placeholder={String(settings.markup_percent)} />
       </Field>
       </MoreFields>
@@ -5128,7 +5128,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <p className="muted small">Läuft über Stripe: eine Tarif-Änderung stellt das Abo bei Stripe um (anteilige Verrechnung). Der Status kommt von Stripe.</p>
           <div className="actions">
-            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Tarif geändert')}>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
               Tarif ändern
             </button>
             {sub.cancel_at_period_end ? (
@@ -5161,7 +5161,7 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
                 <Select value={f.status} onChange={(v) => setF({ ...f, status: v })} options={Object.entries(SAAS_STATUS).map(([k, [l]]) => [k, l] as [string, string])} />
               </Field>
               <div className="actions">
-                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Tarif gespeichert')}>
+                <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
                   Speichern
                 </button>
                 {sub && (
