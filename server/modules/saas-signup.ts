@@ -198,7 +198,7 @@ export const saasSignupModule: Module = {
     /** New sub-account (from the plan's snapshot), login and subscription row for a confirmed signup. */
     function provision(signup: any, stripe: { sub?: any; subId?: string; customer?: string } | null) {
       const plan = planById(app, signup.plan_id);
-      if (!plan) throw new Error('Tarif nicht gefunden');
+      if (!plan) throw new Error('Plano não encontrado.');
       const s = saasSettings(app);
       const loc = createLocation(db, signup.company, 'America/Sao_Paulo', { email: signup.email, phone: signup.phone });
       const snapId = plan.snapshot_id || s.default_snapshot_id;
@@ -232,7 +232,7 @@ export const saasSignupModule: Module = {
           : { billing: 'manual' as const, status: 'active' as const };
       upsertSubscription(app, { interval: signup.interval === 'year' ? 'year' : 'month', ...fields, location_id: loc.id, plan_id: plan.id, email: signup.email });
       db.run(`UPDATE saas_signups SET status = 'done', location_id = ?, user_id = ?, new_user = ?, completed_at = ?, error = '' WHERE id = ?`, loc.id, user.id, isNew ? 1 : 0, now(), signup.id);
-      logSaasEvent(app, loc.id, 'signup', `${signup.company} · ${plan.name} (${signup.interval === 'year' ? 'anual' : 'mensal'}${stripe ? '' : ', ohne Stripe'})`);
+      logSaasEvent(app, loc.id, 'signup', `${signup.company} · ${plan.name} (${signup.interval === 'year' ? 'anual' : 'mensal'}${stripe ? '' : ', sem cobrança online'})`);
       return { loc, user, isNew, plan };
     }
 
@@ -311,7 +311,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
     </div>
     <div class="side">
       <h3>Próximos passos</h3>
-      <ul><li>Escolha seu plano e crie sua conta</li><li>Bei Stripe bezahlen – ${plans.some((p) => p.trial_days) ? 'durante o período de teste não haverá cobrança' : 'cartão ou outro método disponível'}</li><li>Confirme seu e-mail, defina sua senha e acesse sua conta</li></ul>
+      <ul><li>Escolha seu plano e crie sua conta</li><li>Conclua o pagamento – ${plans.some((p) => p.trial_days) ? 'durante o período de teste não haverá cobrança' : 'cartão ou outro método disponível'}</li><li>Confirme seu e-mail, defina sua senha e acesse sua conta</li></ul>
       <p style="margin-top:14px">Já é cliente? <a href="/app">Zum Login</a>${b.support_email ? ` · Fragen: <a href="mailto:${escapeHtml(b.support_email)}">${escapeHtml(b.support_email)}</a>` : ''}</p>
     </div>
   </div>
@@ -427,7 +427,7 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
 <button type="submit">Salvar senha e entrar</button></form></div>`,
         { status },
       );
-    const expired = () => message('Link abgelaufen', `Este link não é mais válido. Solicite um novo convite ao suporte. Os links expiram em ${INVITE_DAYS} dias e só podem ser usados uma vez.`, { status: 410, action: ['/app', 'Entrar'] });
+    const expired = () => message('Link expirado', `Este link não é mais válido. Solicite um novo convite ao suporte. Os links expiram em ${INVITE_DAYS} dias e só podem ser usados uma vez.`, { status: 410, action: ['/app', 'Entrar'] });
 
     router.get('/invite/:token', 'public', (ctx) => {
       const found = inviteOf(ctx.params.token);
@@ -441,7 +441,7 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
       const pw = String(ctx.body?.password ?? '');
       if (pw.length < 8) return invitePage(ctx.params.token, found.user, 'A senha precisa ter pelo menos 8 caracteres.', 400);
       if (pw.length > 200) return invitePage(ctx.params.token, found.user, 'A senha é muito longa.', 400);
-      if (pw !== String(ctx.body?.password2 ?? '')) return invitePage(ctx.params.token, found.user, 'Die beiden Passwörter sind nicht gleich.', 400);
+      if (pw !== String(ctx.body?.password2 ?? '')) return invitePage(ctx.params.token, found.user, 'As senhas não coincidem.', 400);
       // Claim the link first: two parallel posts can't both set a password with one single-use link.
       if (!db.run('UPDATE saas_invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL', now(), sha256(ctx.params.token)).changes) return expired();
       db.run('UPDATE saas_invites SET used_at = ? WHERE user_id = ? AND used_at IS NULL', now(), found.user.id);
@@ -475,7 +475,7 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
         try {
           mail = (await mailer(sender, { to: user.email, subject: `Seu acesso à ${getBranding(app).name}`, text: `Olá ${user.name || ''},\n\nUse o link abaixo para definir sua senha. Ele é válido por ${INVITE_DAYS} dias:\n${url}`, html: `<p>Olá ${escapeHtml(user.name || '')},</p><p>Use o link abaixo para definir sua senha. Ele é válido por ${INVITE_DAYS} dias:<br><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>` })).status;
         } catch (e) {
-          mail = `Fehler: ${(e as Error).message}`;
+          mail = `Erro: ${(e as Error).message}`;
         }
       }
       return { url, mail };
