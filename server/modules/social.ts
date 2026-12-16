@@ -6,9 +6,9 @@ import { isSealed, openIfSealed, sealSecret } from '../core/secrets.js';
 import { postiz, postizBase, type PostizConfig } from '../services/postiz.js';
 
 /**
- * Social planner: plan and publish posts on the clients' social channels. The posting itself (OAuth
- * tokens, platform APIs, scheduler) is done by a self-hosted Postiz; this module talks to its public
- * API, keeps which channel belongs to which sub-account, and adds a workflow action.
+ * Social planner: plan and publish posts on client social channels. Postiz handles OAuth tokens,
+ * platform APIs and scheduling; this module calls its public API and enforces tenant-to-channel
+ * ownership. Newly connected channels stay unassigned until an agency admin verifies and maps them.
  */
 
 /** Platforms the simple composer can post to, with the settings Postiz needs for them. */
@@ -104,7 +104,7 @@ export const socialModule: Module = {
       return c;
     };
 
-    /** All Postiz channels; hands newly connected ones to the sub-account that started the connection. */
+    /** All channels in the agency's Postiz organization. Tenant visibility is controlled only by social_channels. */
     const allChannels = async (fresh = false): Promise<any[]> => {
       const cfg = cfgOrFail();
       if (fresh) dropCache('integrations');
@@ -262,7 +262,11 @@ export const socialModule: Module = {
       cache.clear();
       return { ok: true, url: next.url ?? '', key_set: !!(next.url && next.api_key) };
     });
-    router.put('/api/agency/social/channels/:id', 'admin', (ctx) => {
+    router.put('/api/agency/social/channels/:id', 'admin', async (ctx) => {
+      // Only map a channel that currently exists in the agency's Postiz organization.
+      // This prevents typos, stale IDs and foreign IDs from becoming tenant mappings.
+      const list = await allChannels(true);
+      if (!list.some((channel) => channel.id === ctx.params.id)) throw notFound('Canal não encontrado no Postiz');
       // location_ids replaces the whole list; location_id (single) stays supported.
       const ids: string[] = Array.isArray(ctx.body.location_ids) ? ctx.body.location_ids.map(String) : ctx.body.location_id ? [String(ctx.body.location_id)] : [];
       for (const l of ids) if (!app.location(l)) throw notFound('Sub-Account nicht gefunden');
@@ -323,8 +327,8 @@ export const socialModule: Module = {
       const days = [7, 30, 90].includes(Number(ctx.query.get('days'))) ? Number(ctx.query.get('days')) : 30;
       return cached(`analytics:${ctx.params.integration}:${days}`, TTL.analytics, () => postiz(cfg, 'GET', `/analytics/${encodeURIComponent(ctx.params.integration)}?date=${days}`));
     });
-    // Connect a new channel: Postiz hands out the platform's login link; the new channel is then
-    // assigned to this sub-account automatically (see allChannels).
+    // Start a customer OAuth flow. The resulting Postiz channel is deliberately not assigned
+    // automatically because the current connect-link redirect does not carry a canonical ID.
     router.post('/api/social/connect/:provider', 'location', async (ctx) => {
       const cfg = cfgOrFail();
       if (!CONNECTABLE.includes(ctx.params.provider)) throw bad('Diese Plattform lässt sich hier nicht verbinden');
