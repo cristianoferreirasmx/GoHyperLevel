@@ -174,7 +174,7 @@ export const saasSignupModule: Module = {
       const link = r.isNew ? createInvite(r.user.id, r.loc.id) : `${app.baseUrl()}/app`;
       const text = r.isNew
         ? `Olá ${r.user.name || ''},\n\nSua conta “${r.loc.name}” na ${b.name} está pronta (plano “${r.plan.name}”).\n\nDefina sua senha pelo link abaixo. Ele é válido por ${INVITE_DAYS} dias:\n${link}\n\nDepois, acesse ${app.baseUrl()}/app com ${r.user.email}.\n${b.support_email ? `\nDúvidas? ${b.support_email}\n` : ''}\nAtenciosamente,\n${b.name}`
-        : `Hallo ${r.user.name || ''},\n\ndein neues Konto „${r.loc.name}“ bei ${b.name} ist bereit (Tarif „${r.plan.name}“). Du findest es nach dem Login unter ${link}.\n\nViele Grüße\n${b.name}`;
+        : `Olá ${r.user.name || ''},\n\nSua nova conta “${r.loc.name}” na ${b.name} está pronta (plano “${r.plan.name}”). Após entrar, acesse ${link}.\n\nAtenciosamente,\n${b.name}`;
       // The agency's own wording, if set (modules/system-mails.ts).
       const builtIn = { subject: r.isNew ? `Bem-vindo ao ${b.name} – defina sua senha` : `Sua nova conta no ${b.name}`, text };
       const m = app.services.systemMail?.(r.isNew ? 'saas_welcome' : 'saas_new_account', builtIn, { brand: b, link, user: r.user, location: r.loc, plan: r.plan, days: INVITE_DAYS, app_url: `${app.baseUrl()}/app` }) ?? builtIn;
@@ -200,7 +200,7 @@ export const saasSignupModule: Module = {
       const plan = planById(app, signup.plan_id);
       if (!plan) throw new Error('Tarif nicht gefunden');
       const s = saasSettings(app);
-      const loc = createLocation(db, signup.company, 'Europe/Berlin', { email: signup.email, phone: signup.phone });
+      const loc = createLocation(db, signup.company, 'America/Sao_Paulo', { email: signup.email, phone: signup.phone });
       const snapId = plan.snapshot_id || s.default_snapshot_id;
       const snap = snapId ? db.get('SELECT * FROM snapshots WHERE id = ?', snapId) : undefined;
       if (snap) {
@@ -232,7 +232,7 @@ export const saasSignupModule: Module = {
           : { billing: 'manual' as const, status: 'active' as const };
       upsertSubscription(app, { interval: signup.interval === 'year' ? 'year' : 'month', ...fields, location_id: loc.id, plan_id: plan.id, email: signup.email });
       db.run(`UPDATE saas_signups SET status = 'done', location_id = ?, user_id = ?, new_user = ?, completed_at = ?, error = '' WHERE id = ?`, loc.id, user.id, isNew ? 1 : 0, now(), signup.id);
-      logSaasEvent(app, loc.id, 'signup', `${signup.company} · ${plan.name} (${signup.interval === 'year' ? 'jährlich' : 'monatlich'}${stripe ? '' : ', ohne Stripe'})`);
+      logSaasEvent(app, loc.id, 'signup', `${signup.company} · ${plan.name} (${signup.interval === 'year' ? 'anual' : 'mensal'}${stripe ? '' : ', ohne Stripe'})`);
       return { loc, user, isNew, plan };
     }
 
@@ -264,7 +264,7 @@ export const saasSignupModule: Module = {
       const b = getBranding(app);
       const want = String(opts.values?.plan ?? ctx.query.get('plan') ?? '');
       const plans = signupPlans(want);
-      if (!s.signup_enabled || !plans.length) return message('Inscrições encerradas', 'No momento, não é possível criar novas contas online. Entre em contato conosco diretamente.', { status: 404, action: b.support_email ? [`mailto:${b.support_email}`, 'Kontakt aufnehmen'] : undefined });
+      if (!s.signup_enabled || !plans.length) return message('Inscrições encerradas', 'No momento, não é possível criar novas contas online. Entre em contato conosco diretamente.', { status: 404, action: b.support_email ? [`mailto:${b.support_email}`, 'Fale conosco'] : undefined });
       const v = opts.values ?? {};
       const chosen = plans.find((p) => p.id === want) ?? plans[0];
       const anyYear = plans.some((p) => p.price_year_cents > 0 && p.price_month_cents > 0);
@@ -276,8 +276,8 @@ export const saasSignupModule: Module = {
           const free = isFree(p);
           const m = p.price_month_cents ? `${euro(p.price_month_cents, p.currency)}<small> / Monat</small>` : free ? 'Kostenlos' : '';
           const y = p.price_year_cents ? `${euro(p.price_year_cents, p.currency)}<small> / Jahr</small>` : free ? 'Kostenlos' : '';
-          const monthBlock = m ? `<div class="price">${m}</div><div class="alt">${p.price_year_cents ? `oder ${euro(p.price_year_cents, p.currency)} pro Jahr` : ''}</div>` : `<div class="price">${y}</div><div class="alt">nur jährlich</div>`;
-          const yearBlock = y ? `<div class="price">${y}</div><div class="alt">${p.price_month_cents ? `entspricht ${euro(Math.round(p.price_year_cents / 12), p.currency)} pro Monat` : ''}</div>` : `<div class="price">${m}</div><div class="alt">nur monatlich</div>`;
+          const monthBlock = m ? `<div class="price">${m}</div><div class="alt">${p.price_year_cents ? `ou ${euro(p.price_year_cents, p.currency)} por ano` : ''}</div>` : `<div class="price">${y}</div><div class="alt">nur jährlich</div>`;
+          const yearBlock = y ? `<div class="price">${y}</div><div class="alt">${p.price_month_cents ? `equivale a ${euro(Math.round(p.price_year_cents / 12), p.currency)} por mês` : ''}</div>` : `<div class="price">${m}</div><div class="alt">nur monatlich</div>`;
           const areas = (Object.keys(PERMISSIONS) as (keyof typeof PERMISSIONS)[]).filter((k) => p.features.includes(k) && k !== 'settings').map((k) => `<span>${escapeHtml(PERMISSIONS[k])}</span>`);
           return `<label class="plan"><input type="radio" name="plan" value="${escapeHtml(p.id)}" ${p.id === chosen.id ? 'checked' : ''} data-intervals="${ints.join(',')}">
   <div class="plan-body">
@@ -292,8 +292,8 @@ export const saasSignupModule: Module = {
         .join('');
       const field = (name: string, label: string, type = 'text', extra = '') =>
         `<label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" type="${type}" value="${escapeHtml(v[name] ?? '')}" ${extra}>`;
-      const body = `<h1>${escapeHtml(s.signup_title || `${b.name} jetzt starten`)}</h1>
-<p class="lead">${escapeHtml(s.signup_text || 'Wähle deinen Tarif, lege dein Konto an und leg direkt los – in zwei Minuten.')}</p>
+      const body = `<h1>${escapeHtml(s.signup_title || `Comece agora com ${b.name}`)}</h1>
+<p class="lead">${escapeHtml(s.signup_text || 'Escolha seu plano, crie sua conta e comece a usar em poucos minutos.')}</p>
 ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>` : ''}
 <form method="post" action="/signup">
   ${anyYear ? `<div class="interval" role="radiogroup" aria-label="Abrechnung"><label><input type="radio" name="interval" value="month" ${interval === 'month' ? 'checked' : ''}> Monatlich</label><label><input type="radio" name="interval" value="year" ${interval === 'year' ? 'checked' : ''}> Jährlich ${maxSave > 0 ? `<span class="save">bis ${maxSave} % sparen</span>` : ''}</label></div>` : `<input type="hidden" name="interval" value="${plans.every((p) => !p.price_month_cents && p.price_year_cents) ? 'year' : 'month'}">`}
@@ -301,9 +301,9 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
   <div class="account">
     <div class="card">
       <h2>Dein Konto</h2>
-      ${field('company', 'Firmenname', 'text', 'required maxlength="120" autocomplete="organization"')}
-      <div class="row"><div>${field('name', 'Dein Name', 'text', 'maxlength="120" autocomplete="name"')}</div><div>${field('phone', 'Telefon (optional)', 'tel', 'maxlength="40" autocomplete="tel"')}</div></div>
-      ${field('email', 'E-Mail (dein Login)', 'email', 'required maxlength="200" autocomplete="email"')}
+      ${field('company', 'Nome da empresa', 'text', 'required maxlength="120" autocomplete="organization"')}
+      <div class="row"><div>${field('name', 'Seu nome', 'text', 'maxlength="120" autocomplete="name"')}</div><div>${field('phone', 'Telefone (opcional)', 'tel', 'maxlength="40" autocomplete="tel"')}</div></div>
+      ${field('email', 'E-mail (seu acesso)', 'email', 'required maxlength="200" autocomplete="email"')}
       <div class="hp" aria-hidden="true"><label for="f-website">Website</label><input id="f-website" name="website" tabindex="-1" autocomplete="off"></div>
       ${s.terms_url ? `<label class="check"><input type="checkbox" name="terms" value="1" required ${v.terms ? 'checked' : ''}> <span>Ich akzeptiere die <a href="${escapeHtml(s.terms_url)}" target="_blank" rel="noopener">AGB</a>.</span></label>` : ''}
       <button type="submit">Konto anlegen</button>
@@ -311,7 +311,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
     </div>
     <div class="side">
       <h3>So geht's weiter</h3>
-      <ul><li>Tarif wählen und Konto anlegen</li><li>Bei Stripe bezahlen – ${plans.some((p) => p.trial_days) ? 'in der Testphase wird noch nichts abgebucht' : 'Karte oder SEPA'}</li><li>Passwort festlegen – du landest direkt in deinem Konto</li></ul>
+      <ul><li>Tarif wählen und Konto anlegen</li><li>Bei Stripe bezahlen – ${plans.some((p) => p.trial_days) ? 'durante o período de teste não haverá cobrança' : 'cartão ou outro método disponível'}</li><li>Passwort festlegen – du landest direkt in deinem Konto</li></ul>
       <p style="margin-top:14px">Schon Kunde? <a href="/app">Zum Login</a>${b.support_email ? ` · Fragen: <a href="mailto:${escapeHtml(b.support_email)}">${escapeHtml(b.support_email)}</a>` : ''}</p>
     </div>
   </div>
@@ -330,22 +330,22 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
       const fail = (error: string, status = 400) => signupPage(ctx, { error, values, status });
       if (!s.signup_enabled) return signupPage(ctx);
       // Bots fill the hidden field: answer like a success, do nothing.
-      if (String(b.website ?? '').trim()) return message('Fast geschafft', 'Bitte prüfe dein E-Mail-Postfach.');
-      if (throttled(db, app.config.secret, `signup:${ctx.ip}`, 10)) return fail('Zu viele Versuche – bitte in ein paar Minuten noch einmal.', 429);
+      if (String(b.website ?? '').trim()) return message('Quase lá', 'Confira sua caixa de entrada.');
+      if (throttled(db, app.config.secret, `signup:${ctx.ip}`, 10)) return fail('Muitas tentativas. Aguarde alguns minutos e tente novamente.', 429);
       const plan = planById(app, values.plan);
-      if (!plan || !plan.active || isCloudPlanId(plan.id)) return fail('Bitte einen Tarif wählen.');
+      if (!plan || !plan.active || isCloudPlanId(plan.id)) return fail('Selecione um plano válido.');
       const interval: Interval = values.interval === 'year' ? 'year' : 'month';
-      if (!intervalsOf(plan).includes(interval)) return fail(`„${plan.name}“ gibt es nur ${intervalsOf(plan)[0] === 'year' ? 'jährlich' : 'monatlich'}.`);
+      if (!intervalsOf(plan).includes(interval)) return fail(`„${plan.name}“ gibt es nur ${intervalsOf(plan)[0] === 'year' ? 'anual' : 'mensal'}.`);
       const company = values.company;
-      if (!company) return fail('Bitte den Firmennamen angeben.');
-      if (company.length > 120 || values.name.length > 120) return fail('Name ist zu lang.');
+      if (!company) return fail('Informe o nome da empresa.');
+      if (company.length > 120 || values.name.length > 120) return fail('O nome informado é muito longo.');
       const email = normalizeEmail(values.email);
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return fail('Bitte eine gültige E-Mail-Adresse angeben.');
-      if (s.terms_url && !values.terms) return fail('Bitte die AGB akzeptieren.');
-      if (db.get('SELECT id FROM users WHERE email = ?', email)) return fail('Für diese E-Mail gibt es schon ein Konto. Bitte melde dich an (Zum Login) oder nimm eine andere Adresse.');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return fail('Informe um endereço de e-mail válido.');
+      if (s.terms_url && !values.terms) return fail('É necessário aceitar os termos de uso.');
+      if (db.get('SELECT id FROM users WHERE email = ?', email)) return fail('Já existe uma conta com este e-mail. Entre na plataforma ou utilize outro endereço.');
       const free = isFree(plan);
-      if (free && throttled(db, app.config.secret, `free:${ctx.ip}`, 3)) return fail('Zu viele neue Konten von hier – bitte später noch einmal.', 429);
-      if (!free && !stripeKeyOf(app)) return fail('Die Online-Bezahlung ist gerade nicht eingerichtet – bitte melde dich direkt bei uns.', 503);
+      if (free && throttled(db, app.config.secret, `free:${ctx.ip}`, 3)) return fail('Muitas contas criadas a partir desta conexão. Tente novamente mais tarde.', 429);
+      if (!free && !stripeKeyOf(app)) return fail('O pagamento online ainda não está configurado. Entre em contato com nosso suporte.', 503);
 
       const browser = token(24);
       const signup = { id: id(), plan_id: plan.id, interval, company, name: values.name, email, phone: values.phone.slice(0, 40), browser_hash: sha256(browser), status: 'pending', ip: ctx.ip, created_at: now() };
@@ -373,12 +373,12 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
           subscription_data: { metadata: meta, ...(plan.trial_days ? { trial_period_days: plan.trial_days } : {}) },
           allow_promotion_codes: true,
         });
-        if (!session?.id || !session?.url) throw new HttpError(502, 'Stripe hat keine Bezahlseite geliefert');
+        if (!session?.id || !session?.url) throw new HttpError(502, 'O Stripe não retornou a página de pagamento.');
         db.run('UPDATE saas_signups SET session_id = ? WHERE id = ?', session.id, signup.id);
         return redirect(session.url, 303);
       } catch (e) {
         db.run(`UPDATE saas_signups SET status = 'failed', error = ? WHERE id = ?`, (e as Error).message.slice(0, 300), signup.id);
-        return fail(`Bezahlung gerade nicht möglich: ${(e as Error).message}`, 502);
+        return fail(`Não foi possível iniciar o pagamento: ${(e as Error).message}`, 502);
       }
     });
 
@@ -426,7 +426,7 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
 <button type="submit">Passwort speichern und loslegen</button></form></div>`,
         { status },
       );
-    const expired = () => message('Link abgelaufen', `Dieser Link ist nicht mehr gültig. Melde dich an (Passwort vergessen? Bitte bei uns melden) – Einladungslinks gelten ${INVITE_DAYS} Tage und nur einmal.`, { status: 410, action: ['/app', 'Zum Login'] });
+    const expired = () => message('Link abgelaufen', `Dieser Link ist nicht mehr gültig. Melde dich an (Passwort vergessen? Bitte bei uns melden) – Einladungslinks gelten ${INVITE_DAYS} Tage und nur einmal.`, { status: 410, action: ['/app', 'Entrar'] });
 
     router.get('/invite/:token', 'public', (ctx) => {
       const found = inviteOf(ctx.params.token);
