@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startTestApp } from './helpers.js';
+import { pinClock, startTestApp, unpinClock } from './helpers.js';
 import { anthropicSse, events, fakeModel, sse } from './agent-fakes.js';
 import { retry } from '../server/services/agent-llm.js';
 import { classify, decide, routeProblem, type Klass } from '../server/services/agent-safety.js';
@@ -47,6 +47,8 @@ const task = (id: string) => t.app.db.get('SELECT * FROM tasks WHERE id = ?', id
 const appt = (id: string) => t.app.db.get('SELECT * FROM appointments WHERE id = ?', id);
 
 beforeAll(async () => {
+  // The fixtures book appointments for 1–2 December 2026; keep them upcoming regardless of the wall clock.
+  pinClock('2026-11-30T10:00:00.000Z');
   installOutboundGuard();
   retry.ms = 1;
   t = await startTestApp();
@@ -71,6 +73,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await t.close();
   uninstallOutboundGuard();
+  unpinClock();
 });
 beforeEach(() => model.reset());
 

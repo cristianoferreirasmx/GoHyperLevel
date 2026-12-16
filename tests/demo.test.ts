@@ -123,8 +123,15 @@ describe('demo mode (PGHL_DEMO_MODE=1)', () => {
       return (realConnect as any).apply(this, args);
     } as any;
     t = await startTestApp({ demoMode: true });
-    for (let i = 0; i < 1800 && !(await t.api.get('/api/version')).data.demo?.last_reset; i++) await new Promise((r) => setTimeout(r, 50));
-  }, 120_000);
+    const deadline = Date.now() + 600_000;
+    while (Date.now() < deadline) {
+      if ((await t.api.get('/api/version')).data.demo?.last_reset) break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!(await t.api.get('/api/version')).data.demo?.last_reset) {
+      throw new Error('Demo seed did not finish within 10 minutes; refusing to continue with a database still in use.');
+    }
+  }, 660_000);
 
   afterAll(async () => {
     await t.close();
@@ -134,7 +141,7 @@ describe('demo mode (PGHL_DEMO_MODE=1)', () => {
 
   it('seeds fictional data and shows the demo login', async () => {
     const v = (await t.api.get('/api/version')).data;
-    expect(v).toMatchObject({ name: 'HyperLevel', demo: { enabled: true, login: { email: 'demo@example.com', password: 'demo1234' }, reset_hour: 3 } });
+    expect(v).toMatchObject({ name: 'POLCRM IA', demo: { enabled: true, login: { email: 'demo@example.com', password: 'demo1234' }, reset_hour: 3 } });
     expect(v.version).toMatch(/^\d+\.\d+\.\d+/);
     const n = (sql: string) => Number(t.app.db.get(sql)?.n ?? 0);
     // The agency „Nordlicht Digital“ (white-label) and its five clients, each with a believable amount of data.

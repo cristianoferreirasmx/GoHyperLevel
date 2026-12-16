@@ -225,3 +225,12 @@ html[data-spatial='1'] :is(.pm-cell-sel, .pm-cell-done) > input[type='checkbox']
 html[data-spatial='1'] input.pm-round:checked::after { font-size: 22px; }
 html[data-spatial='1'] .pm-status select { border: 0; background: transparent; min-height: 52px; }
 html[data-spatial='1'] :is(.pm-prio-sel, .pm-date) { width: 100%; min-width: 0; }
+
+
+/* Spatial mode has no hover-only actions: controls normally revealed on pointer hover stay visible and reachable. */
+html[data-spatial='1'] :is(.nav-fav-x, .palette-fav) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: none !important;
+}

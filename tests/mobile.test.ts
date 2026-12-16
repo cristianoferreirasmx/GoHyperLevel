@@ -445,7 +445,7 @@ describe('APK distribution & App Links', () => {
     const r = await t.api.raw('/android');
     const page = await r.text();
     expect(r.headers.get('content-type')).toContain('text/html');
-    expect(page).toContain('HyperLevel fürs Handy');
+    expect(page).toContain('POLCRM IA fürs Handy');
     expect(page).toContain('Version 1.0.0 (3)');
     expect(page).toContain('<svg');
     expect(page).toContain('href="/downloads/hyperlevel.apk"');

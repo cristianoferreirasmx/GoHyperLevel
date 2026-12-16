@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import { join } from 'node:path';
 import type { App } from '../core/app.js';
 import { toCsv } from '../core/csv.js';
+import { extFor } from '../core/files.js';
 import { isSealed } from '../core/secrets.js';
 import { now } from '../core/util.js';
 import { buildZip } from './acc-datev.js';
@@ -230,6 +231,26 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
   // Files first: they are found through the rows that are about to go.
   const dirs = [...FILE_DIRS, ...DERIVED_DIRS].filter((d) => !(keep.has('uploads') && (d === 'uploads' || d === 'uploads-opt')));
   const doomed = matchingFiles(app, fileTokens(app, scopes, dirs), dirs);
+  // HR files are named from hr_documents.id + the MIME extension. Keep this explicit as a
+  // second path: it makes the privacy guarantee independent of generic filename-token heuristics.
+  // Query HR documents directly by the already-validated location IDs. This keeps HR erasure
+  // independent of generic table-scope discovery, so a schema/scope regression cannot leave
+  // employee documents behind when a sub-account is deleted.
+  const hrDocumentsTable = app.db.get<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hr_documents'`);
+  if (hrDocumentsTable) {
+    const placeholders = locationIds.map(() => '?').join(', ');
+    const documents = app.db.all<{ id: string; mime: string }>(
+      `SELECT id, mime FROM hr_documents WHERE location_id IN (${placeholders})`,
+      ...locationIds,
+    );
+    for (const doc of documents) {
+      if (!SAFE_ID.test(doc.id)) continue;
+      const rel = `hr-docs/${doc.id}${extFor(doc.mime)}`;
+      if (existsSync(join(app.config.dataDir, rel)) && !doomed.some((f) => f.rel === rel)) {
+        doomed.push({ rel, size: statSync(join(app.config.dataDir, rel)).size, top: rel });
+      }
+    }
+  }
   let rows = 0;
   app.db.tx(() => {
     app.db.raw.exec('PRAGMA defer_foreign_keys = ON');

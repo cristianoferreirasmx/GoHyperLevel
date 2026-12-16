@@ -2,10 +2,9 @@
  * Languages and translation namespaces of the app – the one list the runtime (./index.ts) and `npm run i18n:check`
  * (scripts/i18n-check.mjs) share. How to translate or add a language: docs/translating.md.
  *
- * German is the source language: the texts in the code are German and double as the message ids (`t('Speichern')`).
- * A catalog maps them to another language (`en/core.ts`: `Speichern: 'Save'`). A text missing from a catalog shows in
- * German – never as a raw key. Each catalog is a chunk of its own, loaded when the language is in use, so German users
- * download no catalog at all.
+ * German is the source language: the texts in the code are German and double as message ids (`t('Speichern')`).
+ * POLCRM IA defaults to Brazilian Portuguese. Missing Portuguese catalog entries use the English catalog as a temporary
+ * fallback, never the German source text. Each catalog is a chunk of its own, loaded when the language is in use.
  */
 
 /** Plural forms of one text (Intl.PluralRules categories, `zero` = an explicit text for 0). `other` is required. */
@@ -23,9 +22,12 @@ export type Catalog = Record<string, string | PluralForms>;
 export const LOCALES = {
   de: { name: 'Deutsch', intl: 'de-DE' },
   en: { name: 'English', intl: 'en-GB' },
+  pt: { name: 'Português (Brasil)', intl: 'pt-BR' },
 } as const;
 export type Locale = keyof typeof LOCALES;
 export const SOURCE_LOCALE = 'de' satisfies Locale;
+/** Locales still being translated; --todo reports their missing entries without failing release CI. */
+export const INCOMPLETE_LOCALES = ['pt'] as const;
 
 /**
  * Namespaces: the texts of a group of files (paths relative to web/src). `complete: true` means every text in those files
@@ -241,5 +243,18 @@ export const CATALOGS: { [L in Exclude<Locale, typeof SOURCE_LOCALE>]: Partial<R
     onboarding: () => import('./en/onboarding'),
     academy: () => import('./en/academy'),
     agent: () => import('./en/agent'),
+  },  pt: {
+    core: () => import('./pt/core'),
+    login: () => import('./pt/login'),
+    shell: () => import('./pt/shell'),
+    dashboard: () => import('./pt/dashboard'),
+    contacts: () => import('./pt/contacts'),
+    deals: () => import('./pt/deals'),
+    inbox: () => import('./pt/inbox'),
+    calendar: () => import('./pt/calendar'),
+    settings: () => import('./pt/settings'),
+    workflows: () => import('./pt/workflows'),
+    wfcanvas: () => import('./pt/wfcanvas'),
   },
+
 };

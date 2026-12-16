@@ -3,14 +3,14 @@
 <a href="#quick-start">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
-    <img src="docs/assets/readme/hero-light.svg" alt="HyperLevel – the free, open-source growth OS for agentic solopreneurs, agencies, small businesses and startups" width="100%">
+    <img src="docs/assets/readme/hero-light.svg" alt="POLCRM IA – CRM, vendas e automação comercial" width="100%">
   </picture>
 </a>
 
-<h3>Your entire business stack in one open-source app.<br>Free for everyone. Self-hosted. Yours forever.</h3>
+<h3>POLCRM IA — sua operação comercial em um só lugar.<br>CRM, automação e inteligência artificial.</h3>
 
-<p>CRM, funnels & websites, unified inbox, automations, an AI business developer, courses & communities, helpdesk, invoices –<br>
-the tools solopreneurs, agencies and small businesses rent for hundreds a month, <b>in one app on your own server, with unlimited users and 0 € per seat.</b></p>
+<p>CRM, funis e sites, caixa de entrada unificada, automações, agente de IA, cursos, comunidades, atendimento e faturamento.<br>
+O POLCRM IA é construído sobre o projeto open source GoHyperLevel, com personalização própria e licença AGPL-3.0.</p>
 
 <p>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-2563eb?style=for-the-badge"></a>
@@ -435,7 +435,7 @@ Read more in [docs/architecture.md](docs/architecture.md) (German) and [CONTRIBU
 | Features | [handbook](docs/handbook.md) · [live collaboration](docs/collaboration.md) · [academy](docs/academy.md) · [helpdesk](docs/helpdesk.md) · [reports](docs/reports.md) · [objects & lead scoring](docs/objects.md) · [growth](docs/growth.md) · [e-mail marketing](docs/email-marketing.md) · [e-mail designer](docs/email-builder.md) · [websites](docs/sites.md) · [SaaS](docs/saas.md) · [Stripe](docs/stripe.md) · [WhatsApp & Meta](docs/meta-channels.md) · [video studio](docs/video-studio.md) · [AI assistant](docs/ai-assistant.md) · [app & push](docs/app.md) · [Android app](docs/android-app.md) · [Todoist](docs/todoist.md) · [bug reports & wishes](docs/bug-reports.md) · [course: running your company](docs/kurs-firma-fuehren.md) · [apps & push relay](docs/apps.md) |
 | Deploy & operate | [docs/deploy](docs/deploy/README.md) · [.env.example](.env.example) · [demo mode](docs/demo-mode.md) · [self-hosting reference](docs/self-hosting.md) ([Deutsch](docs/self-hosting.de.md)) · [hosted cloud](docs/cloud.md) · [backups, alerts & status page](docs/backups.md) · [incident runbook](docs/incident-runbook.md) · [landing page](docs/landing.md) · [performance & sizing](docs/performance.md) · [security](docs/security.md) · [security review](docs/security-review-2026-10.md) · [architecture](docs/architecture.md) |
 | Customize | [appearance, themes, icon packs, logos](docs/theming.md) · [UI language & translating](docs/translating.md) |
-| Project | [roadmap](docs/roadmap.md) · [changelog](CHANGELOG.md) · [contributing](CONTRIBUTING.md) · [contributor license agreement](CLA.md) · [security policy](SECURITY.md) · [partner program](docs/partner-program.md) |
+| Project | [POLCRM IA homologation](docs/POLCRM-IA-HOMOLOGACAO.md) · [roadmap](docs/roadmap.md) · [changelog](CHANGELOG.md) · [contributing](CONTRIBUTING.md) · [contributor license agreement](CLA.md) · [security policy](SECURITY.md) · [partner program](docs/partner-program.md) |
 
 ## Open for contributions
 
