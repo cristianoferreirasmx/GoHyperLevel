@@ -13,7 +13,7 @@ import { getBranding } from './agency.js';
  * Distribution of the native Android app (outside the Play Store):
  * - admins upload a signed APK (PUT /api/mobile/app, raw bytes) – stored in the data folder with SHA-256;
  * - `/android` is the public download page (German, white-label, QR code rendered server-side),
- *   `/downloads/hyperlevel.apk` the latest file (the old `/downloads/gohigh.apk` stays as an alias for installed apps), `GET /api/mobile/app` its metadata (the app's update check);
+ *   `/downloads/polcrm-ia.apk` the latest file (`/downloads/hyperlevel.apk` and `/downloads/gohigh.apk` remain compatibility aliases), `GET /api/mobile/app` its metadata (the app's update check);
  * - `/.well-known/assetlinks.json` verifies Android App Links for the release certificate, so links
  *   to this server open in the app.
  */
@@ -103,7 +103,7 @@ export const mobileAppModule: Module = {
     const { db, router } = app;
     const dir = join(app.config.dataDir, 'mobile-app');
     const latest = () => db.get('SELECT * FROM mobile_app_releases ORDER BY version_code DESC, created_at DESC LIMIT 1');
-    const apkUrl = () => `${app.baseUrl()}/downloads/hyperlevel.apk`;
+    const apkUrl = () => `${app.baseUrl()}/downloads/polcrm-ia.apk`;
     const info = (r = latest()) =>
       r
         ? {
@@ -196,7 +196,7 @@ export const mobileAppModule: Module = {
         status: 200,
         headers: {
           'content-type': APK_TYPE,
-          'content-disposition': 'attachment; filename="hyperlevel.apk"',
+          'content-disposition': 'attachment; filename="polcrm-ia.apk"',
           'content-length': String(statSync(path).size),
           'cache-control': 'no-cache',
           'x-content-type-options': 'nosniff',
@@ -206,7 +206,8 @@ export const mobileAppModule: Module = {
         body: readFileSync(path),
       };
     };
-    router.get('/downloads/hyperlevel.apk', 'public', download);
+    router.get('/downloads/polcrm-ia.apk', 'public', download);
+     router.get('/downloads/hyperlevel.apk', 'public', download);
     // the old file name stays for apps that were installed before the rename
     router.get('/downloads/gohigh.apk', 'public', download);
 
@@ -232,7 +233,7 @@ export const mobileAppModule: Module = {
       r
         ? `<div class="grid">
       <div>
-        <p><a class="btn big" href="/downloads/hyperlevel.apk" download>App herunterladen</a></p>
+        <p><a class="btn big" href="/downloads/polcrm-ia.apk" download>App herunterladen</a></p>
         <p class="muted small">Version ${escapeHtml(r.version_name)} (${r.version_code}) · ${mb} MB · ${escapeHtml(new Date(r.uploaded_at).toLocaleDateString('de-DE'))}</p>
         ${r.changelog ? `<h2>Neu in dieser Version</h2><p class="pre">${escapeHtml(r.changelog)}</p>` : ''}
       </div>
@@ -243,7 +244,7 @@ export const mobileAppModule: Module = {
     <h2>So installierst du die App</h2>
     <ol>
       <li>Diese Seite auf dem Android-Handy öffnen (QR-Code scannen) und <b>App herunterladen</b> tippen.</li>
-      <li>Die geladene Datei <code>hyperlevel.apk</code> öffnen. Fragt Android nach, für den Browser <b>„Apps aus dieser Quelle zulassen“</b> einschalten und zurück.</li>
+      <li>Die geladene Datei <code>polcrm-ia.apk</code> öffnen. Fragt Android nach, für den Browser <b>„Apps aus dieser Quelle zulassen“</b> einschalten und zurück.</li>
       <li><b>Installieren</b> tippen. Warnt Google Play Protect, über „Weitere Details“ → „Trotzdem installieren“ bestätigen – die App kommt direkt von uns, nicht aus dem Play Store.</li>
       <li>App öffnen und mit deinen gewohnten Zugangsdaten anmelden. Abmelden oder ein verlorenes Handy sperren: im Browser unter <b>Einstellungen → Mein Konto → Geräte (App)</b>.</li>
     </ol>
