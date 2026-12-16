@@ -154,14 +154,15 @@ export const saasSignupModule: Module = {
 
     // --- invites ---------------------------------------------------------------------
     function createInvite(userId: string, locationId: string | null): string {
-      // A resend invalidates every older outstanding link for this user.
-      const t = db.tx(() => {
-        db.run('UPDATE saas_invites SET used_at = ? WHERE user_id = ? AND used_at IS NULL', now(), userId);
-        const value = token(32);
-        db.insert('saas_invites', { token_hash: sha256(value), user_id: userId, location_id: locationId, expires_at: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), created_at: now() });
-        return value;
-      });
+      // Keep the previous link valid until the replacement is actually delivered.
+      const t = token(32);
+      db.insert('saas_invites', { token_hash: sha256(t), user_id: userId, location_id: locationId, expires_at: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), created_at: now() });
       return `${app.baseUrl()}/invite/${t}`;
+    }
+    function retireOlderInvites(userId: string, deliveredUrl: string): void {
+      const deliveredToken = deliveredUrl.split('/').pop() || '';
+      db.run('UPDATE saas_invites SET used_at = ? WHERE user_id = ? AND used_at IS NULL AND token_hash != ?', now(), userId, sha256(deliveredToken));
+    }
     }
 
     async function sendWelcome(r: { loc: { id: string; name: string }; user: any; isNew: boolean; plan: Plan }, signupId?: string) {
@@ -192,6 +193,7 @@ export const saasSignupModule: Module = {
           logSaasEvent(app, r.loc.id, 'mail_failed', `Convite não entregue (status ${result.status}) para ${r.user.email}`);
           return recordDelivery('failed');
         }
+        if (r.isNew) retireOlderInvites(r.user.id, link);
         return recordDelivery('sent');
       } catch (e) {
         logSaasEvent(app, r.loc.id, 'mail_failed', `Convite para ${r.user.email}: ${(e as Error).message}`);
@@ -488,6 +490,7 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
       if (sender && ctx.body?.send !== false) {
         try {
           mail = (await mailer(sender, { to: user.email, subject: `Seu acesso à ${getBranding(app).name}`, text: `Olá ${user.name || ''},\n\nUse o link abaixo para definir sua senha. Ele é válido por ${INVITE_DAYS} dias:\n${url}`, html: `<p>Olá ${escapeHtml(user.name || '')},</p><p>Use o link abaixo para definir sua senha. Ele é válido por ${INVITE_DAYS} dias:<br><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>` })).status;
+          if (mail === 'sent') retireOlderInvites(user.id, url);
         } catch (e) {
           mail = `Erro: ${(e as Error).message}`;
         }
