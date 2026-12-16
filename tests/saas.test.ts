@@ -514,6 +514,22 @@ describe('SaaS mode', () => {
     expect(await call('ghl_set_location_plan', { location_id: loc.id })).toMatchObject({ ok: true });
   });
 
+  it('never exposes an invite when the mail transport only logs instead of delivering', async () => {
+    const free = (await t.api.post('/api/saas/plans', { name: 'Sem e-mail', features: ['dashboard', 'contacts'], limits: { contacts: 10 } })).data;
+    const previous = t.app.services.saasMailer;
+    t.app.services.saasMailer = async () => ({ status: 'logged' });
+    try {
+      const r = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Sem entrega Ltda', email: 'sem-entrega@x.de' }).toString(), redirect: 'manual' });
+      expect(r.status).toBe(503);
+      const body = await r.text();
+      expect(body).toContain('não conseguimos entregar');
+      expect(body).not.toContain('/invite/');
+      expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE email = ?', 'sem-entrega@x.de')?.invite_delivery).toBe('failed');
+    } finally {
+      t.app.services.saasMailer = previous;
+    }
+  });
+
   it('lets free plans sign up without Stripe and refuses closed signups', async () => {
     const free = (await t.api.post('/api/saas/plans', { name: 'Gratis', features: ['dashboard', 'contacts'], limits: { contacts: 50 } })).data;
     expect(free.free).toBe(true);
