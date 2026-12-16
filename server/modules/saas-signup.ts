@@ -163,7 +163,6 @@ export const saasSignupModule: Module = {
       const deliveredToken = deliveredUrl.split('/').pop() || '';
       db.run('UPDATE saas_invites SET used_at = ? WHERE user_id = ? AND used_at IS NULL AND token_hash != ?', now(), userId, sha256(deliveredToken));
     }
-    }
 
     async function sendWelcome(r: { loc: { id: string; name: string }; user: any; isNew: boolean; plan: Plan }, signupId?: string) {
       const recordDelivery = (status: 'sent' | 'failed') => {
