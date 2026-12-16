@@ -233,9 +233,17 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
   const doomed = matchingFiles(app, fileTokens(app, scopes, dirs), dirs);
   // HR files are named from hr_documents.id + the MIME extension. Keep this explicit as a
   // second path: it makes the privacy guarantee independent of generic filename-token heuristics.
-  const hrDocuments = scopes.find((s) => s.name === 'hr_documents');
-  if (hrDocuments) {
-    for (const doc of app.db.all<{ id: string; mime: string }>(`SELECT id, mime FROM hr_documents WHERE ${hrDocuments.where}`)) {
+  // Query HR documents directly by the already-validated location IDs. This keeps HR erasure
+  // independent of generic table-scope discovery, so a schema/scope regression cannot leave
+  // employee documents behind when a sub-account is deleted.
+  const hrDocumentsTable = app.db.get<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hr_documents'`);
+  if (hrDocumentsTable) {
+    const placeholders = locationIds.map(() => '?').join(', ');
+    const documents = app.db.all<{ id: string; mime: string }>(
+      `SELECT id, mime FROM hr_documents WHERE location_id IN (${placeholders})`,
+      ...locationIds,
+    );
+    for (const doc of documents) {
       if (!SAFE_ID.test(doc.id)) continue;
       const rel = `hr-docs/${doc.id}${extFor(doc.mime)}`;
       if (existsSync(join(app.config.dataDir, rel)) && !doomed.some((f) => f.rel === rel)) {
