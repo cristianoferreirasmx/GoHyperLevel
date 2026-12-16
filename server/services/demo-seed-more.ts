@@ -4,6 +4,7 @@ import type { Kit } from './demo-seed-extras.js';
 import { getOrCreateConversation } from './messaging.js';
 import { sealSecret } from '../core/secrets.js';
 import { postEntry } from './acc-ledger.js';
+import { absenceDays, DEFAULT_WORK_DAYS } from './hr-leave.js';
 
 /**
  * The rest of the business for the demo seed (services/demo-seed.ts): real conversations over e-mail, SMS, WhatsApp and the
@@ -352,8 +353,34 @@ export async function seedTeam(k: Kit) {
   for (const [who, type, from, to, decide] of plan) {
     const emp = people[who % Math.max(people.length, 1)];
     if (!emp) continue;
-    const [start, end] = [k.ymd(from), k.ymd(to)];
-    // weekends hold no working day – move a lone weekend day to the Monday after
+    let [start, end] = [k.ymd(from), k.ymd(to)];
+    // Use the same calendar rules as the HR endpoint. The demo's fixed one-day sick leave can land on a weekend
+    // (for example, the Sunday two days before a Tuesday reset); move the whole sample forward to a valid workday.
+    const employee = k.app.db.get<{ work_days: string; state: string }>('SELECT work_days, state FROM hr_employees WHERE id = ? AND location_id = ?', emp, k.L);
+    const settingsRow = k.app.db.get<{ data: string }>('SELECT data FROM hr_settings WHERE location_id = ?', k.L);
+    let defaultState = 'BE';
+    try { defaultState = JSON.parse(settingsRow?.data ?? '{}').default_state || defaultState; } catch { /* use HR default */ }
+    let workDays = DEFAULT_WORK_DAYS;
+    try {
+      const parsed = JSON.parse(employee?.work_days ?? '[]');
+      if (Array.isArray(parsed) && parsed.length) workDays = parsed.filter((d: unknown) => Number.isInteger(d) && Number(d) >= 1 && Number(d) <= 7);
+    } catch { /* use HR default */ }
+    const profile = { work_days: workDays, state: employee?.state || defaultState };
+    if (!absenceDays({ start_date: start, end_date: end }, profile).length) {
+      const duration = to - from;
+      let shifted = false;
+      for (let offset = 1; offset <= 14; offset++) {
+        const candidateStart = k.ymd(from + offset);
+        const candidateEnd = k.ymd(from + offset + duration);
+        if (absenceDays({ start_date: candidateStart, end_date: candidateEnd }, profile).length) {
+          start = candidateStart;
+          end = candidateEnd;
+          shifted = true;
+          break;
+        }
+      }
+      if (!shifted) continue;
+    }
     const a = await k.call('POST', '/api/hr/absences', { employee_id: emp, type, start_date: start, end_date: end, note: type === 'sick' ? 'Krankmeldung liegt vor' : '' });
     if (a?.id && decide) await k.call('POST', `/api/hr/absences/${a.id}/approve`, { note: 'Viel Erholung!' });
   }
