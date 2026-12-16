@@ -170,6 +170,7 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
   const [f, setF] = useState<any>(() => ({
     name: plan?.name ?? '',
     description: plan?.description ?? '',
+    currency: plan?.currency ?? 'BRL',
     price_month: euros(plan?.price_month_cents ?? 0),
     price_year: euros(plan?.price_year_cents ?? 0),
     trial_days: String(plan?.trial_days ?? 14),
@@ -183,6 +184,7 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
     markup_percent: plan?.markup_percent ?? '',
   }));
   const [busy, setBusy] = useState(false);
+  const currencyCode = f.currency || 'BRL';
   const save = async () => {
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
@@ -212,11 +214,14 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
       <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
+      <Field label="Moeda">
+        <Select value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={[["BRL", "Real brasileiro (BRL)"], ["USD", "Dólar americano (USD)"], ["EUR", "Euro (EUR)"]]} />
+      </Field>
       <div className="grid3">
-        <Field label="Preis pro Monat (€)" hint="leer = kein Monatspreis">
+        <Field label={`Preço por mês (${currencyCode})` hint="leer = kein Monatspreis">
           <Input value={f.price_month} onChange={(v) => setF({ ...f, price_month: v })} inputMode="decimal" placeholder="49" />
         </Field>
-        <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
+        <Field label={`Preço por ano (${currencyCode})`} hint="vazio = sem cobrança anual">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
         <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
