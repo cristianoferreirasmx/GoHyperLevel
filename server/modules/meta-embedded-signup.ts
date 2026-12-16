@@ -1,12 +1,12 @@
 import { createHmac } from 'node:crypto';
 import type { Module } from '../core/app.js';
 import { HttpError, bad, str } from '../core/http.js';
-import { id, now, token } from '../core/util.js';
+import { now, token } from '../core/util.js';
 import { sealSecret } from '../core/secrets.js';
 import { DEFAULT_GRAPH_VERSION } from '../services/meta.js';
 
 /**
- * Meta WhatsApp Embedded Signup v4 server-side completion.
+ * Meta WhatsApp Embedded Signup v5 server-side completion.
  * Browser supplies only the short-lived OAuth code and the WABA/phone IDs reported by Meta.
  * The server exchanges the code, verifies the phone belongs to the granted WABA, subscribes
  * the app, and only then stores encrypted credentials against the authenticated location.
