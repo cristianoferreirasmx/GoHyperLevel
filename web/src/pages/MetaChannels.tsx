@@ -27,7 +27,7 @@ function EmbeddedWhatsAppSignup() {
 
   const complete = async () => {
     const assets = assetsRef.current;
-    if (!codeRef.current || !assets?.waba_id || completingRef.current) return;
+    if (!codeRef.current || !assets?.messaging_account_ids.length || !assets.phone_number_id || completingRef.current) return;
     completingRef.current = true;
     setState('Validando a conta e ativando o WhatsApp…');
     const result = await act(() => api.post('/api/settings/meta/embedded-signup/complete', {
