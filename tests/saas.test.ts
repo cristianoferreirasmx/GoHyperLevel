@@ -119,7 +119,7 @@ beforeAll(async () => {
   home = t.api.location;
   t.app.services.saasMailer = async (loc: any, mail: any) => {
     mails.push({ ...mail, from: loc.id });
-    return { status: 'logged' };
+    return { status: 'sent' };
   };
 });
 afterAll(async () => {
@@ -298,16 +298,17 @@ describe('SaaS mode', () => {
     expect((await hook(evt('checkout.session.completed', { ...session }))).data.handled).toBe('duplicate');
     expect(t.app.db.get('SELECT COUNT(*) AS n FROM locations WHERE name = ?', 'Malerei Muster')!.n).toBe(1);
 
-    // Back from Stripe in the same browser → straight to "set your password".
+    // Neither the browser that submitted the form nor the one that paid may receive the invite token.
     const done = await t.api.raw(`/signup/done?session_id=${sessionId}`, { headers: { cookie: browser }, redirect: 'manual' });
-    expect(done.status).toBe(303);
-    const invitePath = done.headers.get('location')!;
-    expect(invitePath).toMatch(/^\/invite\//);
-    // Another browser only gets the "check your e-mail" page.
+    expect(done.status).toBe(200);
+    expect(await done.text()).toContain('mia@muster.de');
+    expect(await done.text()).not.toContain('/invite/');
     const other = await t.api.raw(`/signup/done?session_id=${sessionId}`, { redirect: 'manual' });
     expect(other.status).toBe(200);
-    expect(await other.text()).toContain('mia@muster.de');
+    expect(await other.text()).not.toContain('/invite/');
 
+    const invitePath = invite.text.match(/http:\/\/localhost(\/invite\/[A-Za-z0-9_-]+)/)![1];
+    expect(invitePath).toMatch(/^\/invite\//);
     expect((await t.api.raw(invitePath)).status).toBe(200);
     const short = await t.api.raw(invitePath, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=kurz&password2=kurz' });
     expect(short.status).toBe(400);
@@ -515,8 +516,12 @@ describe('SaaS mode', () => {
     const free = (await t.api.post('/api/saas/plans', { name: 'Gratis', features: ['dashboard', 'contacts'], limits: { contacts: 50 } })).data;
     expect(free.free).toBe(true);
     const r = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Gratis GmbH', email: 'gratis@x.de' }).toString(), redirect: 'manual' });
-    expect(r.status).toBe(303);
-    expect(r.headers.get('location')).toMatch(/^\/invite\//);
+    expect(r.status).toBe(200);
+    const freeMail = mails.find((m) => m.to === 'gratis@x.de')!;
+    expect(freeMail.text).toMatch(/http:\/\/localhost\/invite\/[A-Za-z0-9_-]+/);
+    expect(await r.text()).not.toContain('/invite/');
+    const freeInvitePath = freeMail.text.match(/http:\/\/localhost(\/invite\/[A-Za-z0-9_-]+)/)![1];
+    expect((await t.api.raw(freeInvitePath)).status).toBe(200);
     const loc = t.app.db.get('SELECT id FROM locations WHERE name = ?', 'Gratis GmbH')!;
     expect(t.app.db.get('SELECT * FROM saas_subscriptions WHERE location_id = ?', loc.id)).toMatchObject({ billing: 'manual', status: 'active', plan_id: free.id });
     // Honeypot: looks fine, does nothing.
