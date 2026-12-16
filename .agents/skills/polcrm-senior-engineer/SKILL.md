@@ -114,3 +114,12 @@ npm run oss:check
 - Security guide: https://docs.gohyperlevel.com/security/
 - Railway deploy guide: https://docs.gohyperlevel.com/deploy/
 - Supabase security: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+### POLCRM-specific regression lessons
+
+- The product's canonical brand is **POLCRM IA**. Keep `DEFAULT_BRANDING.name` in `server/modules/agency.ts` and `DEFAULT_NAME` in `server/services/pwa-devices.ts` aligned; the web manifest and generated PWA icons must return to the stock state when branding is reset to POLCRM IA. Legacy persisted names `GoHigh` and `HyperLevel` must normalize to POLCRM IA.
+- Tests that exercise persisted agency branding must seed `agency_settings` themselves; the default branding is not necessarily persisted before the first agency settings write.
+- The role-template migration `002-tasks-area` adds the `tasks` permission to existing roles that include `contacts`. Assertions must include this deliberate dependency rather than weakening the migration.
+- HR document files are named from `hr_documents.id` plus the MIME-derived extension; they do not have a `file` column. Tenant erasure must explicitly include this mapping and test that the actual file disappears while shared media remains.
+- Every continuation line in `.env.example` must remain a comment. Docker Compose parses that file as dotenv input; a dangling explanatory line can break packaging even when the variable definitions are valid.
+- Railway build logs must be tied to the exact deployment commit and branch before changing the current Dockerfile. Railpack's Dockerfile validation requires an explicit cache-mount `id` in its supported format and rejects Docker `VOLUME`; persistent storage is configured as a Railway Volume mounted at `/data`. See https://docs.railway.com/builds/dockerfiles and https://docs.railway.com/volumes.
