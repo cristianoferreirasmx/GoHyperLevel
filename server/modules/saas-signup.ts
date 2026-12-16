@@ -27,15 +27,17 @@ const SIGNUP_COOKIE = 'pghl_signup';
 const INVITE_DAYS = 7;
 const SESSION_DAYS = 30;
 
-/** Per-IP throttle for signups (each paid one is a Stripe call). */
-const hits = new Map<string, number[]>();
-function throttled(key: string, max: number, windowMs = 60 * 60_000): boolean {
+/** Persistent rate limit shared across restarts and replicas; keys are HMAC-like hashes, never raw IPs or e-mails. */
+function throttled(db: any, secret: string, key: string, max: number, windowMs = 60 * 60_000): boolean {
   const t = Date.now();
-  const list = (hits.get(key) ?? []).filter((x) => t - x < windowMs);
-  list.push(t);
-  hits.set(key, list);
-  if (hits.size > 20_000) hits.clear();
-  return list.length > max;
+  const keyHash = sha256(`${secret}:saas-limit:${key}`);
+  return db.tx(() => {
+    db.run('DELETE FROM saas_signup_attempts WHERE created_at < ?', t - Math.max(windowMs, 24 * 60 * 60_000));
+    const count = Number(db.get('SELECT COUNT(*) AS n FROM saas_signup_attempts WHERE key_hash = ? AND created_at > ?', keyHash, t - windowMs)?.n ?? 0);
+    if (count >= max) return true;
+    db.run('INSERT INTO saas_signup_attempts (key_hash, created_at) VALUES (?, ?)', keyHash, t);
+    return false;
+  });
 }
 
 const euro = (cents: number, currency: string) => {
@@ -122,6 +124,10 @@ export const saasSignupModule: Module = {
       `,
     ],
     ['002-invite-delivery', `ALTER TABLE saas_signups ADD COLUMN invite_delivery TEXT NOT NULL DEFAULT 'pending';`],
+    ['003-persistent-signup-limits', `
+      CREATE TABLE saas_signup_attempts (key_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+      CREATE INDEX saas_signup_attempts_key_time ON saas_signup_attempts(key_hash, created_at);
+    `],
   ],
   register(app) {
     const { db, router } = app;
@@ -324,7 +330,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
       if (!s.signup_enabled) return signupPage(ctx);
       // Bots fill the hidden field: answer like a success, do nothing.
       if (String(b.website ?? '').trim()) return message('Fast geschafft', 'Bitte prüfe dein E-Mail-Postfach.');
-      if (throttled(`signup:${ctx.ip}`, 10)) return fail('Zu viele Versuche – bitte in ein paar Minuten noch einmal.', 429);
+      if (throttled(db, app.config.secret, `signup:${ctx.ip}`, 10)) return fail('Zu viele Versuche – bitte in ein paar Minuten noch einmal.', 429);
       const plan = planById(app, values.plan);
       if (!plan || !plan.active || isCloudPlanId(plan.id)) return fail('Bitte einen Tarif wählen.');
       const interval: Interval = values.interval === 'year' ? 'year' : 'month';
@@ -337,7 +343,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
       if (s.terms_url && !values.terms) return fail('Bitte die AGB akzeptieren.');
       if (db.get('SELECT id FROM users WHERE email = ?', email)) return fail('Für diese E-Mail gibt es schon ein Konto. Bitte melde dich an (Zum Login) oder nimm eine andere Adresse.');
       const free = isFree(plan);
-      if (free && throttled(`free:${ctx.ip}`, 3)) return fail('Zu viele neue Konten von hier – bitte später noch einmal.', 429);
+      if (free && throttled(db, app.config.secret, `free:${ctx.ip}`, 3)) return fail('Zu viele neue Konten von hier – bitte später noch einmal.', 429);
       if (!free && !stripeKeyOf(app)) return fail('Die Online-Bezahlung ist gerade nicht eingerichtet – bitte melde dich direkt bei uns.', 503);
 
       const browser = token(24);
@@ -429,7 +435,7 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
     router.post('/invite/:token', 'public', async (ctx) => {
       const found = inviteOf(ctx.params.token);
       if (!found) return expired();
-      if (throttled(`invite:${ctx.ip}`, 30)) return invitePage(ctx.params.token, found.user, 'Zu viele Versuche – bitte kurz warten.', 429);
+      if (throttled(db, app.config.secret, `invite:${ctx.ip}`, 30)) return invitePage(ctx.params.token, found.user, 'Zu viele Versuche – bitte kurz warten.', 429);
       const pw = String(ctx.body?.password ?? '');
       if (pw.length < 8) return invitePage(ctx.params.token, found.user, 'Das Passwort braucht mindestens 8 Zeichen.', 400);
       if (pw.length > 200) return invitePage(ctx.params.token, found.user, 'Das Passwort ist zu lang.', 400);
