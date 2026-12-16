@@ -24,3 +24,5 @@ The Social Planner schedules posts for the channels of a sub-account through the
 ## For developers
 
 `server/modules/social-approval.ts` (tables `social_approval_links`, `social_approvals`) and `server/modules/social-queues.ts` (tables `social_queues`, `social_queue_items`, `social_queue_runs`; schedule purely in `cleanSlots`/`nextSlot`, scheduler via `app.onTick`, hook `app.services.socialQueues.run`) both post through `app.services.socialPost` from `modules/social.ts` – one registry line `...gapsSitesModules`. Interface: `web/src/pages/SocialExtras.tsx` (its own chunk). Tests: `tests/gaps-sites-marketing.test.ts` (with a fake Postiz).
+
+Agency channel mapping is an explicit administrative operation. Before saving a mapping, POLCRM IA refreshes the agency's Postiz channel inventory and rejects IDs that do not exist there. A successful mapping is then the only source of tenant visibility.
