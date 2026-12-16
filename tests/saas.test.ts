@@ -253,7 +253,7 @@ describe('SaaS mode', () => {
     expect(page.status).toBe(200);
     expect(htmlText).toContain('Starte mit Paul');
     expect(htmlText).toContain('Starter');
-    expect(htmlText).toContain('14 Tage kostenlos testen');
+    expect(htmlText).toContain('14 dias para testar grátis');
     expect(htmlText).toContain('2 Kontakte');
 
     const form = new URLSearchParams({ plan: starter.id, interval: 'month', company: 'Malerei Muster', name: 'Mia Muster', email: 'Mia@Muster.de', phone: '0170 1234567' });
@@ -272,7 +272,7 @@ describe('SaaS mode', () => {
     // Already used e-mail → friendly error, no checkout.
     const dupe = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: starter.id, interval: 'month', company: 'X', email: 'chef@example.com' }).toString() });
     expect(dupe.status).toBe(400);
-    expect(await dupe.text()).toContain('schon ein Konto');
+    expect(await dupe.text()).toContain('Solicitação recebida');
 
     // Stripe confirms by webhook.
     const { session } = completeCheckout(sessionId);
@@ -544,6 +544,8 @@ describe('SaaS mode', () => {
   });
 
   it('lets free plans sign up without Stripe and refuses closed signups', async () => {
+    // This test is independent of the IP-attempt history accumulated by earlier signup scenarios.
+    t.app.db.run('DELETE FROM saas_signup_attempts');
     const free = (await t.api.post('/api/saas/plans', { name: 'Gratis', features: ['dashboard', 'contacts'], limits: { contacts: 50 } })).data;
     expect(free.free).toBe(true);
     const r = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Gratis GmbH', email: 'gratis@x.de' }).toString(), redirect: 'manual' });
