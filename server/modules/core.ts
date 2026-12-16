@@ -8,7 +8,6 @@ import { contentMatches, extFor } from '../core/files.js';
 import { HttpError, bad, html, notFound, redirect, str, text, type Ctx } from '../core/http.js';
 import { cleanPermissions, PERMISSIONS, visibleLocations } from '../core/permissions.js';
 import { publicPage } from '../core/page.js';
-import { escapeHtml } from '../core/template.js';
 import { isValidTz } from '../core/time.js';
 import { hashPassword, hashPasswordAsync, id, needsRehash, now, sha256, token, verifyPasswordAsync } from '../core/util.js';
 import { openIfSealed, sealSecret, sealSettings } from '../core/secrets.js';
@@ -206,7 +205,7 @@ export const coreModule: Module = {
         </form>
         <p class="muted" style="text-align:center;margin-bottom:0">Já tem uma conta? <a href="/app">Entrar</a></p>
       </div></div>`,
-    })));
+    })).replace('<html lang="de">', '<html lang="pt-BR">')));
 
     router.post('/signup', 'public', async (ctx) => {
       const body = ctx.body ?? {};
