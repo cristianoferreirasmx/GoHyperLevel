@@ -408,7 +408,7 @@ describe('APK distribution & App Links', () => {
 
   it('has nothing to offer before the first upload', async () => {
     expect((await t.api.raw('/api/mobile/app')).status).toBe(404);
-    expect((await t.api.raw('/downloads/hyperlevel.apk')).status).toBe(404);
+    expect((await t.api.raw('/downloads/polcrm-ia.apk')).status).toBe(404);
     const page = await (await t.api.raw('/android')).text();
     expect(page).toContain('noch nicht verfügbar');
   });
@@ -441,11 +441,11 @@ describe('APK distribution & App Links', () => {
   });
 
   it('shows a branded German download page with an inline QR code', async () => {
-    await t.api.patch('/api/agency/branding', { name: 'HyperLevel', color: '#0f766e' });
+    await t.api.patch('/api/agency/branding', { name: 'POLCRM IA', color: '#0f766e' });
     const r = await t.api.raw('/android');
     const page = await r.text();
     expect(r.headers.get('content-type')).toContain('text/html');
-    expect(page).toContain('HyperLevel fürs Handy');
+    expect(page).toContain('POLCRM IA fürs Handy');
     expect(page).toContain('Version 1.0.0 (3)');
     expect(page).toContain('<svg');
     expect(page).toContain('href="/downloads/hyperlevel.apk"');
