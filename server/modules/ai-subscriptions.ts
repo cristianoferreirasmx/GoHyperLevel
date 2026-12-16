@@ -342,7 +342,7 @@ export const aiSubscriptionsModule: Module = {
         keySource: 'registry' as const,
         connectionId: target.connectionId,
         call: async (input: any) => {
-          const out = await completeText(target, input, fetchFor(target), { baseUrl: app.baseUrl(), name: 'HyperLevel' });
+          const out = await completeText(target, input, fetchFor(target), { baseUrl: app.baseUrl(), name: String(app.services.brandName?.() ?? 'POLCRM IA') });
           app.services.aiConnections?.recordUsage(target.connectionId, locationId, out.usage, 0);
           return out;
         },
@@ -411,7 +411,7 @@ export const aiSubscriptionsModule: Module = {
       if (recent >= 12) throw new HttpError(429, 'Zu viele Anmeldeversuche – bitte in einer Stunde noch einmal.');
       let url: string;
       try {
-        url = await buildAuthorizeUrl(http(), { clientId: prev?.client_id || undefined, hostId: hostId(), appName: String(app.services.brandName?.() ?? 'HyperLevel'), pkce, loginHint: prev?.email || undefined, reconsent: prev?.status === 'plan_disabled' });
+        url = await buildAuthorizeUrl(http(), { clientId: prev?.client_id || undefined, hostId: hostId(), appName: String(app.services.brandName?.() ?? 'POLCRM IA'), pkce, loginHint: prev?.email || undefined, reconsent: prev?.status === 'plan_disabled' });
       } catch (e) {
         return wrap(e);
       }
