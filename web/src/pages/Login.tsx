@@ -449,6 +449,11 @@ export function LoginPage({ needsSetup, onDone, branding, hint }: { needsSetup: 
         </form>
       )}
       {!emailWay && err && <p className="login-error" role="alert">{err}</p>}
+      {!needsSetup && (
+        <p className="small" style={{ textAlign: 'center', marginTop: 16 }}>
+          Ainda não tem conta? <a href="/signup">Criar minha conta</a>
+        </p>
+      )}
     </Shell>
   );
 }
