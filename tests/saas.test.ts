@@ -481,12 +481,16 @@ describe('SaaS mode', () => {
   });
 
   it('shows MRR, statuses, churn, plans and renewals on the agency dashboard', async () => {
+    // Seed a trial in this test instead of relying on another test's signup state.
+    const trial = await newLocationWithKey('Kunde Testphase');
+    await t.api.put(`/api/saas/locations/${trial.loc.id}`, { plan_id: starter.id, status: 'trialing' });
     // A customer leaves.
     const { loc } = await newLocationWithKey('Kunde Weg');
     await t.api.put(`/api/saas/locations/${loc.id}`, { plan_id: starter.id });
     await t.api.post(`/api/saas/locations/${loc.id}/cancel`, { now: true });
     const o = (await t.api.get('/api/saas/overview')).data;
-    expect(o.counts).toMatchObject({ trialing: 1, canceled: 1 });
+    expect(o.counts.trialing).toBeGreaterThanOrEqual(1);
+    expect(o.counts.canceled).toBeGreaterThanOrEqual(1);
     expect(o.counts.active).toBeGreaterThanOrEqual(3);
     expect(o.churn.lost_30d).toBe(1);
     expect(o.churn.rate_percent).toBeGreaterThan(0);
