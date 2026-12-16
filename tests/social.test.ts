@@ -143,6 +143,17 @@ describe('social planner (Postiz)', () => {
     expect((await t.api.put('/api/agency/social/channels/int-x', { location_ids: [t.api.location, other] })).data.location_ids).toHaveLength(2);
     const ag = (await t.api.get('/api/agency/social')).data.channels.find((c: any) => c.id === 'int-x');
     expect(ag.location_ids.sort()).toEqual([t.api.location, other].sort());
+
+    // A failed replacement must roll back instead of deleting the previous valid mapping.
+    await t.api.put('/api/agency/social/channels/int-x', { location_id: t.api.location });
+    t.app.db.raw.exec(
+      "CREATE TRIGGER reject_social_channel_mapping BEFORE INSERT ON social_channels WHEN NEW.location_id = '" + other + "' BEGIN SELECT RAISE(ABORT, 'simulated mapping failure'); END;",
+    );
+    const failedReplacement = await t.api.put('/api/agency/social/channels/int-x', { location_ids: [other, t.api.location] });
+    expect(failedReplacement.status).toBe(500);
+    t.app.db.raw.exec('DROP TRIGGER reject_social_channel_mapping');
+    const afterFailedReplacement = (await t.api.get('/api/agency/social')).data.channels.find((c: any) => c.id === 'int-x');
+    expect(afterFailedReplacement.location_ids).toEqual([t.api.location]);
   });
 
   it('posts drafts from workflows', async () => {
