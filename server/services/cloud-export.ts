@@ -231,6 +231,9 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
   // Files first: they are found through the rows that are about to go.
   const dirs = [...FILE_DIRS, ...DERIVED_DIRS].filter((d) => !(keep.has('uploads') && (d === 'uploads' || d === 'uploads-opt')));
   const doomed = matchingFiles(app, fileTokens(app, scopes, dirs), dirs);
+  // Keep HR document paths separately so they are removed explicitly after the tenant rows
+  // are erased. This is a privacy-critical path and must not depend on generic token matching.
+  const hrFiles: string[] = [];
   // HR files are named from hr_documents.id + the MIME extension. Keep this explicit as a
   // second path: it makes the privacy guarantee independent of generic filename-token heuristics.
   // Query HR documents directly by the already-validated location IDs. This keeps HR erasure
@@ -246,8 +249,9 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
     for (const doc of documents) {
       if (!SAFE_ID.test(doc.id)) continue;
       const rel = `hr-docs/${doc.id}${extFor(doc.mime)}`;
-      if (existsSync(join(app.config.dataDir, rel)) && !doomed.some((f) => f.rel === rel)) {
-        doomed.push({ rel, size: statSync(join(app.config.dataDir, rel)).size, top: rel });
+      if (existsSync(join(app.config.dataDir, rel))) {
+        hrFiles.push(rel);
+        if (!doomed.some((f) => f.rel === rel)) doomed.push({ rel, size: statSync(join(app.config.dataDir, rel)).size, top: rel });
       }
     }
   }
@@ -285,6 +289,9 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
       /* best effort: a locked file does not stop the erasure */
     }
   }
+  // HR documents contain employee personal data. Retry their exact paths independently of
+  // generic folder cleanup; surface filesystem failures instead of silently reporting success.
+  for (const rel of hrFiles) rmSync(join(app.config.dataDir, rel), { force: true });
   return { rows, files: doomed.length };
 }
 
