@@ -121,6 +121,7 @@ export const saasSignupModule: Module = {
       );
       `,
     ],
+    ['002-invite-delivery', `ALTER TABLE saas_signups ADD COLUMN invite_delivery TEXT NOT NULL DEFAULT 'pending';`],
   ],
   register(app) {
     const { db, router } = app;
@@ -151,13 +152,17 @@ export const saasSignupModule: Module = {
       return `${app.baseUrl()}/invite/${t}`;
     }
 
-    async function sendWelcome(r: { loc: { id: string; name: string }; user: any; isNew: boolean; plan: Plan }) {
+    async function sendWelcome(r: { loc: { id: string; name: string }; user: any; isNew: boolean; plan: Plan }, signupId?: string) {
+      const recordDelivery = (status: 'sent' | 'failed') => {
+        if (signupId) db.run('UPDATE saas_signups SET invite_delivery = ? WHERE id = ?', status, signupId);
+        return status;
+      };
       const s = saasSettings(app);
       const b = getBranding(app);
       const sender = (s.mail_location_id && app.location(s.mail_location_id)) || app.location(r.loc.id);
       if (!sender) {
         logSaasEvent(app, r.loc.id, 'mail_failed', 'Não há conta de envio de e-mail configurada');
-        return 'failed' as const;
+        return recordDelivery('failed');
       }
       const link = r.isNew ? createInvite(r.user.id, r.loc.id) : `${app.baseUrl()}/app`;
       const text = r.isNew
@@ -173,12 +178,12 @@ export const saasSignupModule: Module = {
         const result = await mailer(sender, { to: r.user.email, subject: m.subject, text: m.text, html: htmlBody });
         if (result.status !== 'sent') {
           logSaasEvent(app, r.loc.id, 'mail_failed', `Convite não entregue (status ${result.status}) para ${r.user.email}`);
-          return 'failed' as const;
+          return recordDelivery('failed');
         }
-        return 'sent' as const;
+        return recordDelivery('sent');
       } catch (e) {
         logSaasEvent(app, r.loc.id, 'mail_failed', `Convite para ${r.user.email}: ${(e as Error).message}`);
-        return 'failed' as const;
+        return recordDelivery('failed');
       }
     }
 
@@ -237,7 +242,7 @@ export const saasSignupModule: Module = {
         const sub = subObj ?? (subId ? await fetchSubscription(app, subId) : null);
         const customer = String(typeof session.customer === 'object' ? (session.customer?.id ?? '') : (session.customer ?? ''));
         const r = db.tx(() => provision(signup, { sub, subId, customer }));
-        await sendWelcome(r);
+        await sendWelcome(r, signup.id);
         return { handled: 'account_created', locationId: r.loc.id, userId: r.user.id };
       } catch (e) {
         db.run(`UPDATE saas_signups SET status = 'failed', error = ? WHERE id = ?`, (e as Error).message.slice(0, 300), signup.id);
@@ -388,7 +393,8 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
         // Never expose an invite token to the browser that submitted the form or paid.
         // Only the mailbox recipient may receive the single-use password-setup link.
         ctx.setCookie(SIGNUP_COOKIE, '', { maxAge: 0 });
-        return message('Conta criada', `O cadastro foi concluído. O link de acesso foi enviado para ${signup.email}. Confira sua caixa de entrada e o spam; o link é de uso único.`, { action: ['/app', 'Ir para o login'] });
+        if (signup.invite_delivery === 'sent') return message('Conta criada', `O cadastro foi concluído. O link de acesso foi enviado para ${signup.email}. Confira sua caixa de entrada e o spam; o link é de uso único.`, { action: ['/app', 'Ir para o login'] });
+        return message('Conta criada, envio pendente', 'O cadastro foi concluído, mas não conseguimos entregar o e-mail de acesso. Nossa equipe precisa configurar ou corrigir o envio e reenviar seu convite. Entre em contato com o suporte.', { status: 503, action: ['/app', 'Ir para o login'] });
       }
       return message('Einen Moment …', 'Wir bestätigen gerade deine Zahlung und richten dein Konto ein. Diese Seite lädt sich von selbst neu.', { head: '<meta http-equiv="refresh" content="3">' });
     });
