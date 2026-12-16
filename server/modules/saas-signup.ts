@@ -347,7 +347,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
 
       if (free) {
         const r = db.tx(() => provision(signup, null));
-        const delivery = await sendWelcome(r);
+        const delivery = await sendWelcome(r, signup.id);
         if (delivery === 'sent') return message('Confira seu e-mail', `Enviamos um link para ${email}. Abra essa mensagem para confirmar o acesso e definir sua senha. O link vale ${INVITE_DAYS} dias.`, { action: ['/app', 'Ir para o login'] });
         return message('Cadastro recebido', 'Sua conta foi criada, mas não conseguimos entregar o e-mail de acesso. Entre em contato com o suporte para receber um novo convite.', { status: 503, action: ['/app', 'Ir para o login'] });
       }
