@@ -213,18 +213,15 @@ export const saasSignupModule: Module = {
           logSaasEvent(app, loc.id, 'snapshot_failed', (e as Error).message);
         }
       }
-      let user = db.get('SELECT * FROM users WHERE email = ?', signup.email);
-      let isNew = false;
-      if (user) {
-        const locs: string[] = JSON.parse(user.locations || '[]');
-        if (user.role !== 'admin' && !locs.includes(loc.id)) db.run('UPDATE users SET locations = ? WHERE id = ?', JSON.stringify([...locs, loc.id]), user.id);
-      } else {
-        user = { id: id(), email: signup.email, name: signup.name || signup.company, role: 'member', locations: [loc.id], created_at: now() };
-        // Unknown random password: the customer sets their own through the invite.
-        // No usable password at all ('!…' never verifies) until the invite is accepted.
-        db.insert('users', { ...user, password_hash: `!unset-${token(12)}` });
-        isNew = true;
+      // Public signup must never attach a new tenant to an existing identity.
+      // This also closes the race where two checkouts for the same address complete concurrently.
+      if (db.get('SELECT id FROM users WHERE email = ?', signup.email)) {
+        throw new Error('Este e-mail já possui uma conta. Entre na plataforma antes de criar outra empresa.');
       }
+      const user = { id: id(), email: signup.email, name: signup.name || signup.company, role: 'member', locations: [loc.id], created_at: now() };
+      // No usable password until the mailbox owner accepts the single-use invite.
+      db.insert('users', { ...user, password_hash: `!unset-${token(12)}` });
+      const isNew = true;
       const fields = stripe?.sub
         ? fromStripeSub(app, stripe.sub)
         : stripe
