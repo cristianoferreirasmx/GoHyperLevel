@@ -155,7 +155,10 @@ export const saasSignupModule: Module = {
       const s = saasSettings(app);
       const b = getBranding(app);
       const sender = (s.mail_location_id && app.location(s.mail_location_id)) || app.location(r.loc.id);
-      if (!sender) return;
+      if (!sender) {
+        logSaasEvent(app, r.loc.id, 'mail_failed', 'Não há conta de envio de e-mail configurada');
+        return 'failed' as const;
+      }
       const link = r.isNew ? createInvite(r.user.id, r.loc.id) : `${app.baseUrl()}/app`;
       const text = r.isNew
         ? `Hallo ${r.user.name || ''},\n\ndein Konto „${r.loc.name}“ bei ${b.name} ist bereit (Tarif „${r.plan.name}“).\n\nLege hier dein Passwort fest – der Link ist ${INVITE_DAYS} Tage gültig:\n${link}\n\nDanach meldest du dich unter ${app.baseUrl()}/app mit ${r.user.email} an.\n${b.support_email ? `\nFragen? ${b.support_email}\n` : ''}\nViele Grüße\n${b.name}`
@@ -167,9 +170,15 @@ export const saasSignupModule: Module = {
         .replace(/\n/g, '<br>')
         .replace(escapeHtml(link), `<a href="${escapeHtml(link)}">${escapeHtml(link)}</a>`)}</body></html>`;
       try {
-        await mailer(sender, { to: r.user.email, subject: m.subject, text: m.text, html: htmlBody });
+        const result = await mailer(sender, { to: r.user.email, subject: m.subject, text: m.text, html: htmlBody });
+        if (result.status !== 'sent') {
+          logSaasEvent(app, r.loc.id, 'mail_failed', `Convite não entregue (status ${result.status}) para ${r.user.email}`);
+          return 'failed' as const;
+        }
+        return 'sent' as const;
       } catch (e) {
-        logSaasEvent(app, r.loc.id, 'mail_failed', `Einladung an ${r.user.email}: ${(e as Error).message}`);
+        logSaasEvent(app, r.loc.id, 'mail_failed', `Convite para ${r.user.email}: ${(e as Error).message}`);
+        return 'failed' as const;
       }
     }
 
@@ -227,7 +236,7 @@ export const saasSignupModule: Module = {
         const subId = String(subObj?.id ?? session.subscription ?? '');
         const sub = subObj ?? (subId ? await fetchSubscription(app, subId) : null);
         const customer = String(typeof session.customer === 'object' ? (session.customer?.id ?? '') : (session.customer ?? ''));
-        const r = provision(signup, { sub, subId, customer });
+        const r = db.tx(() => provision(signup, { sub, subId, customer }));
         await sendWelcome(r);
         return { handled: 'account_created', locationId: r.loc.id, userId: r.user.id };
       } catch (e) {
@@ -332,9 +341,10 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
       ctx.setCookie(SIGNUP_COOKIE, browser, { maxAge: 24 * 3600 });
 
       if (free) {
-        const r = provision(signup, null);
-        await sendWelcome(r);
-        return redirect(createInvite(r.user.id, r.loc.id).replace(app.baseUrl(), ''), 303);
+        const r = db.tx(() => provision(signup, null));
+        const delivery = await sendWelcome(r);
+        if (delivery === 'sent') return message('Confira seu e-mail', `Enviamos um link para ${email}. Abra essa mensagem para confirmar o acesso e definir sua senha. O link vale ${INVITE_DAYS} dias.`, { action: ['/app', 'Ir para o login'] });
+        return message('Cadastro recebido', 'Sua conta foi criada, mas não conseguimos entregar o e-mail de acesso. Entre em contato com o suporte para receber um novo convite.', { status: 503, action: ['/app', 'Ir para o login'] });
       }
       try {
         const price = await app.services.saasPriceId(plan, interval);
@@ -375,13 +385,10 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
         signup = db.get('SELECT * FROM saas_signups WHERE id = ?', signup.id)!;
       }
       if (signup.status === 'done') {
-        const mine = !!ctx.cookies[SIGNUP_COOKIE] && sha256(ctx.cookies[SIGNUP_COOKIE]) === signup.browser_hash;
-        const used = db.get('SELECT 1 AS x FROM saas_invites WHERE user_id = ? AND used_at IS NOT NULL', signup.user_id);
-        if (mine && signup.new_user && !used && db.get('SELECT id FROM users WHERE id = ?', signup.user_id)) {
-          ctx.setCookie(SIGNUP_COOKIE, '', { maxAge: 0 });
-          return redirect(createInvite(signup.user_id, signup.location_id).replace(app.baseUrl(), ''), 303);
-        }
-        return message('Dein Konto ist bereit', `Wir haben dir eine E-Mail an ${signup.email} geschickt. Darin legst du dein Passwort fest und meldest dich an.`, { action: ['/app', 'Zum Login'] });
+        // Never expose an invite token to the browser that submitted the form or paid.
+        // Only the mailbox recipient may receive the single-use password-setup link.
+        ctx.setCookie(SIGNUP_COOKIE, '', { maxAge: 0 });
+        return message('Conta criada', `O cadastro foi concluído. O link de acesso foi enviado para ${signup.email}. Confira sua caixa de entrada e o spam; o link é de uso único.`, { action: ['/app', 'Ir para o login'] });
       }
       return message('Einen Moment …', 'Wir bestätigen gerade deine Zahlung und richten dein Konto ein. Diese Seite lädt sich von selbst neu.', { head: '<meta http-equiv="refresh" content="3">' });
     });
