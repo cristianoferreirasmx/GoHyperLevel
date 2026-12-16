@@ -41,10 +41,10 @@ function throttled(db: any, secret: string, key: string, max: number, windowMs =
 }
 
 const euro = (cents: number, currency: string) => {
-  const s = new Intl.NumberFormat('de-DE', { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100);
+  const s = new Intl.NumberFormat('pt-BR', { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100);
   return s;
 };
-const n = (v: number) => v.toLocaleString('de-DE');
+const n = (v: number) => v.toLocaleString('pt-BR');
 
 const SIGNUP_CSS = `<style>
 .saas { max-width: 1040px; margin: 0 auto; padding: 36px 16px 56px; }
@@ -127,6 +127,7 @@ export const saasSignupModule: Module = {
     ['003-persistent-signup-limits', `
       CREATE TABLE saas_signup_attempts (key_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
       CREATE INDEX saas_signup_attempts_key_time ON saas_signup_attempts(key_hash, created_at);
+      CREATE INDEX saas_signup_attempts_created ON saas_signup_attempts(created_at);
     `],
   ],
   register(app) {
@@ -172,10 +173,10 @@ export const saasSignupModule: Module = {
       }
       const link = r.isNew ? createInvite(r.user.id, r.loc.id) : `${app.baseUrl()}/app`;
       const text = r.isNew
-        ? `Hallo ${r.user.name || ''},\n\ndein Konto „${r.loc.name}“ bei ${b.name} ist bereit (Tarif „${r.plan.name}“).\n\nLege hier dein Passwort fest – der Link ist ${INVITE_DAYS} Tage gültig:\n${link}\n\nDanach meldest du dich unter ${app.baseUrl()}/app mit ${r.user.email} an.\n${b.support_email ? `\nFragen? ${b.support_email}\n` : ''}\nViele Grüße\n${b.name}`
+        ? `Olá ${r.user.name || ''},\n\nSua conta “${r.loc.name}” na ${b.name} está pronta (plano “${r.plan.name}”).\n\nDefina sua senha pelo link abaixo. Ele é válido por ${INVITE_DAYS} dias:\n${link}\n\nDepois, acesse ${app.baseUrl()}/app com ${r.user.email}.\n${b.support_email ? `\nDúvidas? ${b.support_email}\n` : ''}\nAtenciosamente,\n${b.name}`
         : `Hallo ${r.user.name || ''},\n\ndein neues Konto „${r.loc.name}“ bei ${b.name} ist bereit (Tarif „${r.plan.name}“). Du findest es nach dem Login unter ${link}.\n\nViele Grüße\n${b.name}`;
       // The agency's own wording, if set (modules/system-mails.ts).
-      const builtIn = { subject: r.isNew ? `Willkommen bei ${b.name} – lege dein Passwort fest` : `Dein neues Konto bei ${b.name}`, text };
+      const builtIn = { subject: r.isNew ? `Bem-vindo ao ${b.name} – defina sua senha` : `Sua nova conta no ${b.name}`, text };
       const m = app.services.systemMail?.(r.isNew ? 'saas_welcome' : 'saas_new_account', builtIn, { brand: b, link, user: r.user, location: r.loc, plan: r.plan, days: INVITE_DAYS, app_url: `${app.baseUrl()}/app` }) ?? builtIn;
       const htmlBody = `<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2937">${escapeHtml(m.text)
         .replace(/\n/g, '<br>')
@@ -263,7 +264,7 @@ export const saasSignupModule: Module = {
       const b = getBranding(app);
       const want = String(opts.values?.plan ?? ctx.query.get('plan') ?? '');
       const plans = signupPlans(want);
-      if (!s.signup_enabled || !plans.length) return message('Anmeldung geschlossen', 'Neue Konten können gerade nicht online angelegt werden. Bitte melde dich direkt bei uns.', { status: 404, action: b.support_email ? [`mailto:${b.support_email}`, 'Kontakt aufnehmen'] : undefined });
+      if (!s.signup_enabled || !plans.length) return message('Inscrições encerradas', 'No momento, não é possível criar novas contas online. Entre em contato conosco diretamente.', { status: 404, action: b.support_email ? [`mailto:${b.support_email}`, 'Kontakt aufnehmen'] : undefined });
       const v = opts.values ?? {};
       const chosen = plans.find((p) => p.id === want) ?? plans[0];
       const anyYear = plans.some((p) => p.price_year_cents > 0 && p.price_month_cents > 0);
@@ -315,7 +316,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
     </div>
   </div>
 </form>`;
-      return page(s.signup_title || 'Konto anlegen', body, { status: opts.status });
+      return page(s.signup_title || 'Criar minha conta', body, { status: opts.status });
     }
 
     // A link to a cloud plan (/signup?plan=cloud-team) leads to the cloud's own pricing page (in waitlist mode: the waitlist).
