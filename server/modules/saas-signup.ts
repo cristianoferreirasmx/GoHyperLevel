@@ -437,20 +437,27 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
     router.post('/invite/:token', 'public', async (ctx) => {
       const found = inviteOf(ctx.params.token);
       if (!found) return expired();
-      if (throttled(db, app.config.secret, `invite:${ctx.ip}`, 30)) return invitePage(ctx.params.token, found.user, 'Muitas tentativas. Aguarde e tente novamente.', 429);
+      if (throttled(db, app.config.secret, `invite:${ctx.ip}`, 30) || throttled(db, app.config.secret, `invite-token:${sha256(ctx.params.token)}`, 10)) return invitePage(ctx.params.token, found.user, 'Muitas tentativas. Aguarde e tente novamente.', 429);
       const pw = String(ctx.body?.password ?? '');
       if (pw.length < 8) return invitePage(ctx.params.token, found.user, 'A senha precisa ter pelo menos 8 caracteres.', 400);
       if (pw.length > 200) return invitePage(ctx.params.token, found.user, 'A senha é muito longa.', 400);
       if (pw !== String(ctx.body?.password2 ?? '')) return invitePage(ctx.params.token, found.user, 'As senhas não coincidem.', 400);
-      // Claim the link first: two parallel posts can't both set a password with one single-use link.
-      if (!db.run('UPDATE saas_invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL', now(), sha256(ctx.params.token)).changes) return expired();
-      db.run('UPDATE saas_invites SET used_at = ? WHERE user_id = ? AND used_at IS NULL', now(), found.user.id);
-      db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPasswordAsync(pw), found.user.id);
-      db.run('DELETE FROM sessions WHERE user_id = ?', found.user.id);
-      const t = token(32);
-      db.insert('sessions', { token_hash: sha256(t), user_id: found.user.id, created_at: now(), expires_at: new Date(Date.now() + SESSION_DAYS * 864e5).toISOString() });
-      app.services.onSessionStart?.(sha256(t), ctx, found.user.id);
-      ctx.setCookie(SESSION_COOKIE, t, { maxAge: SESSION_DAYS * 86400 });
+      const passwordHash = await hashPasswordAsync(pw);
+      const sessionToken = token(32);
+      const sessionHash = sha256(sessionToken);
+      const accepted = db.tx(() => {
+        // Atomic single-use claim: concurrent requests cannot both establish credentials.
+        const claimed = db.run('UPDATE saas_invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?', now(), sha256(ctx.params.token), now()).changes;
+        if (!claimed) return false;
+        db.run('UPDATE saas_invites SET used_at = ? WHERE user_id = ? AND used_at IS NULL', now(), found.user.id);
+        if (!db.run('UPDATE users SET password_hash = ? WHERE id = ?', passwordHash, found.user.id).changes) throw new Error('Conta não encontrada durante a ativação.');
+        db.run('DELETE FROM sessions WHERE user_id = ?', found.user.id);
+        db.insert('sessions', { token_hash: sessionHash, user_id: found.user.id, created_at: now(), expires_at: new Date(Date.now() + SESSION_DAYS * 864e5).toISOString() });
+        return true;
+      });
+      if (!accepted) return expired();
+      app.services.onSessionStart?.(sessionHash, ctx, found.user.id);
+      ctx.setCookie(SESSION_COOKIE, sessionToken, { maxAge: SESSION_DAYS * 86400 });
       logSaasEvent(app, found.inv.location_id, 'invite_accepted', found.user.email);
       return redirect('/app', 303);
     });
