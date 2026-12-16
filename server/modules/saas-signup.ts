@@ -154,8 +154,13 @@ export const saasSignupModule: Module = {
 
     // --- invites ---------------------------------------------------------------------
     function createInvite(userId: string, locationId: string | null): string {
-      const t = token(32);
-      db.insert('saas_invites', { token_hash: sha256(t), user_id: userId, location_id: locationId, expires_at: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), created_at: now() });
+      // A resend invalidates every older outstanding link for this user.
+      const t = db.tx(() => {
+        db.run('UPDATE saas_invites SET used_at = ? WHERE user_id = ? AND used_at IS NULL', now(), userId);
+        const value = token(32);
+        db.insert('saas_invites', { token_hash: sha256(value), user_id: userId, location_id: locationId, expires_at: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), created_at: now() });
+        return value;
+      });
       return `${app.baseUrl()}/invite/${t}`;
     }
 
