@@ -263,6 +263,8 @@ export const socialModule: Module = {
       }
       const submittedKey = ctx.body.api_key ? str(ctx.body.api_key, 'API-Schlüssel', { max: 300 }) : '';
       if (submittedKey) next.api_key = sealSecret(app, submittedKey);
+      // Preserve encryption when an agency edits only the URL on a legacy plaintext configuration.
+      if (typeof next.api_key === 'string' && next.api_key && !isSealed(next.api_key)) next.api_key = sealSecret(app, next.api_key);
       const testKey = submittedKey || postizConfig(app)?.api_key || '';
       if (next.url && testKey) {
         const ok = await postiz<any>({ url: next.url, api_key: testKey }, 'GET', '/is-connected');
