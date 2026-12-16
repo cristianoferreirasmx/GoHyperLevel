@@ -22,7 +22,7 @@ function EmbeddedWhatsAppSignup() {
   const cfg = useLoad(() => api.get<{ enabled: boolean; app_id: string; config_id: string; api_version: string }>('/api/settings/meta/embedded-signup/config'), []);
   const [state, setState] = useState('');
   const codeRef = useRef('');
-  const assetsRef = useRef<{ waba_id: string; phone_number_id: string } | null>(null);
+  const assetsRef = useRef<{ messaging_account_ids: string[]; phone_number_id: string } | null>(null);
   const completingRef = useRef(false);
 
   const complete = async () => {
@@ -31,7 +31,7 @@ function EmbeddedWhatsAppSignup() {
     completingRef.current = true;
     setState('Validando a conta e ativando o WhatsApp…');
     const result = await act(() => api.post('/api/settings/meta/embedded-signup/complete', {
-      code: codeRef.current, waba_id: assets.waba_id, phone_number_id: assets.phone_number_id ?? '',
+      code: codeRef.current, messaging_account_ids: assets.messaging_account_ids, phone_number_id: assets.phone_number_id ?? '',
     }), 'WhatsApp conectado');
     setState(result ? 'WhatsApp conectado.' : 'Não foi possível concluir. Reinicie a conexão pelo botão.');
     completingRef.current = false;
@@ -65,8 +65,8 @@ function EmbeddedWhatsAppSignup() {
       if (payload.event === 'ERROR') { setState('Meta informou um erro durante a autorização. Tente novamente.'); return; }
       if (payload.event === 'FINISH' || payload.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
         const data = payload.data ?? {};
-        const messagingAccountId = data.messaging_account_ids?.[0] ?? data.waba_id;
-        if (messagingAccountId && data.phone_number_id) assetsRef.current = { waba_id: String(messagingAccountId), phone_number_id: String(data.phone_number_id) };
+        const messagingAccountIds = Array.isArray(data.messaging_account_ids) ? data.messaging_account_ids.map(String) : (data.waba_id ? [String(data.waba_id)] : []);
+        if (messagingAccountIds.length && data.phone_number_id) assetsRef.current = { messaging_account_ids: messagingAccountIds, phone_number_id: String(data.phone_number_id) };
         void complete();
       }
     };
