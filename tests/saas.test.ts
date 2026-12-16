@@ -119,7 +119,7 @@ beforeAll(async () => {
   home = t.api.location;
   t.app.services.saasMailer = async (loc: any, mail: any) => {
     mails.push({ ...mail, from: loc.id });
-    return { status: 'logged' };
+    return { status: 'sent' };
   };
 });
 afterAll(async () => {
@@ -227,7 +227,7 @@ describe('SaaS mode', () => {
     starter = r.data;
     expect(starter).toMatchObject({ name: 'Starter', price_month_cents: 4900, price_year_cents: 49000, sync_error: '', intervals: ['month', 'year'] });
     expect(starter.stripe_product_id).toMatch(/^prod_/);
-    expect(store.prices.get(starter.stripe_price_month)).toMatchObject({ unit_amount: 4900, currency: 'eur', recurring: { interval: 'month' } });
+    expect(store.prices.get(starter.stripe_price_month)).toMatchObject({ unit_amount: 4900, currency: 'brl', recurring: { interval: 'month' } });
     expect(store.prices.get(starter.stripe_price_year)).toMatchObject({ unit_amount: 49000, recurring: { interval: 'year' } });
 
     pro = (await t.api.post('/api/saas/plans', { name: 'Pro', price_month: 99, features: ['dashboard', 'conversations', 'contacts', 'courses', 'funnels', 'payments'], limits: { emails: 2 }, overage: { emails: 'bill' }, markup_percent: null, sort: 2 })).data;
@@ -298,16 +298,19 @@ describe('SaaS mode', () => {
     expect((await hook(evt('checkout.session.completed', { ...session }))).data.handled).toBe('duplicate');
     expect(t.app.db.get('SELECT COUNT(*) AS n FROM locations WHERE name = ?', 'Malerei Muster')!.n).toBe(1);
 
-    // Back from Stripe in the same browser → straight to "set your password".
+    // Neither the browser that submitted the form nor the one that paid may receive the invite token.
     const done = await t.api.raw(`/signup/done?session_id=${sessionId}`, { headers: { cookie: browser }, redirect: 'manual' });
-    expect(done.status).toBe(303);
-    const invitePath = done.headers.get('location')!;
-    expect(invitePath).toMatch(/^\/invite\//);
-    // Another browser only gets the "check your e-mail" page.
+    expect(done.status).toBe(200);
+    const doneText = await done.text();
+    expect(doneText).toContain('mia@muster.de');
+    expect(doneText).not.toContain('/invite/');
+    expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE session_id = ?', sessionId)?.invite_delivery).toBe('sent');
     const other = await t.api.raw(`/signup/done?session_id=${sessionId}`, { redirect: 'manual' });
     expect(other.status).toBe(200);
-    expect(await other.text()).toContain('mia@muster.de');
+    expect(await other.text()).not.toContain('/invite/');
 
+    const invitePath = invite.text.match(/http:\/\/localhost(\/invite\/[A-Za-z0-9_-]+)/)![1];
+    expect(invitePath).toMatch(/^\/invite\//);
     expect((await t.api.raw(invitePath)).status).toBe(200);
     const short = await t.api.raw(invitePath, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=kurz&password2=kurz' });
     expect(short.status).toBe(400);
@@ -511,14 +514,52 @@ describe('SaaS mode', () => {
     expect(await call('ghl_set_location_plan', { location_id: loc.id })).toMatchObject({ ok: true });
   });
 
+  it('never exposes an invite when the mail transport only logs instead of delivering', async () => {
+    const free = (await t.api.post('/api/saas/plans', { name: 'Sem e-mail', features: ['dashboard', 'contacts'], limits: { contacts: 10 } })).data;
+    const previous = t.app.services.saasMailer;
+    t.app.services.saasMailer = async () => ({ status: 'logged' });
+    try {
+      const r = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Sem entrega Ltda', email: 'sem-entrega@x.de' }).toString(), redirect: 'manual' });
+      expect(r.status).toBe(503);
+      const body = await r.text();
+      expect(body).toContain('não conseguimos entregar');
+      expect(body).not.toContain('/invite/');
+      expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE email = ?', 'sem-entrega@x.de')?.invite_delivery).toBe('failed');
+    } finally {
+      t.app.services.saasMailer = previous;
+    }
+  });
+
+  it('rate limits repeated signup attempts for the same e-mail across requests', async () => {
+    const free = (await t.api.post('/api/saas/plans', { name: 'Limite por e-mail', features: ['dashboard', 'contacts'], limits: { contacts: 10 } })).data;
+    const payload = new URLSearchParams({ plan: free.id, company: 'Limite Ltda', email: 'limite-email@x.de' }).toString();
+    const post = () => t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: payload, redirect: 'manual' });
+    await post();
+    await post();
+    await post();
+    await post();
+    await post();
+    const blocked = await post();
+    expect(blocked.status).toBe(429);
+  });
+
   it('lets free plans sign up without Stripe and refuses closed signups', async () => {
     const free = (await t.api.post('/api/saas/plans', { name: 'Gratis', features: ['dashboard', 'contacts'], limits: { contacts: 50 } })).data;
     expect(free.free).toBe(true);
     const r = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Gratis GmbH', email: 'gratis@x.de' }).toString(), redirect: 'manual' });
-    expect(r.status).toBe(303);
-    expect(r.headers.get('location')).toMatch(/^\/invite\//);
-    const loc = t.app.db.get('SELECT id FROM locations WHERE name = ?', 'Gratis GmbH')!;
+    expect(r.status).toBe(200);
+    const freeMail = mails.find((m) => m.to === 'gratis@x.de')!;
+    expect(freeMail.text).toMatch(/http:\/\/localhost\/invite\/[A-Za-z0-9_-]+/);
+    expect(await r.text()).not.toContain('/invite/');
+    expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE email = ?', 'gratis@x.de')?.invite_delivery).toBe('sent');
+    const freeInvitePath = freeMail.text.match(/http:\/\/localhost(\/invite\/[A-Za-z0-9_-]+)/)![1];
+    expect((await t.api.raw(freeInvitePath)).status).toBe(200);
+    const loc = t.app.db.get('SELECT id, timezone FROM locations WHERE name = ?', 'Gratis GmbH')!;
+    expect(loc.timezone).toBe('America/Sao_Paulo');
     expect(t.app.db.get('SELECT * FROM saas_subscriptions WHERE location_id = ?', loc.id)).toMatchObject({ billing: 'manual', status: 'active', plan_id: free.id });
+    const duplicate = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Outra empresa', email: 'gratis@x.de' }).toString(), redirect: 'manual' });
+    expect(duplicate.status).toBe(409);
+    expect(t.app.db.get('SELECT COUNT(*) AS n FROM locations WHERE email = ?', 'gratis@x.de')?.n).toBe(1);
     // Honeypot: looks fine, does nothing.
     await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Bot', email: 'bot@x.de', website: 'spam' }).toString() });
     expect(t.app.db.get('SELECT id FROM locations WHERE name = ?', 'Bot')).toBeUndefined();
