@@ -19,7 +19,7 @@ Nunca conecte o banco Supabase de produção à instância GoHyperLevel. Não co
 5. Valide `/healthz`, crie o administrador inicial no setup e habilite 2FA. Nunca coloque senhas ou tokens no Git ou neste chat.
 6. Não habilite pagamentos reais, WhatsApp/SMS/e-mail transacional, telefonia ou chaves de IA pagas antes dos testes de segurança e dos limites de custo.
 
-**Não há host persistente conectado/provisionado neste momento.** O repositório contém Dockerfile e Compose, mas isso não equivale a uma instância online. Não use Vercel Functions, Cloudflare Workers ou filesystem efêmero como substituto do volume SQLite.
+**Estado atual da homologação (16/12/2026):** serviço `polcrm-gohyperlevel` ativo no Railway, ambiente `homologacao`, domínio `https://homologacao.polcrmia.com.br`, volume persistente de 500 MB montado em `/data`, uma réplica e banco SQLite. O endpoint `/healthz?strict=1` responde `ok`. O deployment ativo ainda é anterior aos commits mais recentes da branch; os novos commits só devem ser promovidos depois de CI aprovado e testes de aceitação. A homologação não é produção e não deve receber dados reais de clientes.
 
 ## Identidade e localização
 

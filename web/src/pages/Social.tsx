@@ -76,11 +76,6 @@ export function Social({ tab = 'calendar' }: { tab?: string }) {
         <button className="btn secondary" data-tour="social-connect" onClick={() => setConnect(true)}>
           {t('+ Kanal verbinden')}
         </button>
-        {s.postiz_url && (
-          <a className="btn secondary" href={s.postiz_url} target="_blank" rel="noreferrer">
-            {t('Postiz öffnen')}
-          </a>
-        )}
         <button className="btn" data-tour="social-new" disabled={!s.channels.length} onClick={() => setCompose({})}>
           {t('+ Neuer Post')}
         </button>
@@ -415,7 +410,7 @@ function ConnectModal({ connectable, onClose }: { connectable: string[]; onClose
             const r = await act(() => api.post(`/api/social/connect/${p}`));
             if (r?.url) {
               window.open(r.url, '_blank', 'noopener');
-              toast(t('Im neuen Tab anmelden – danach erscheint der Kanal hier'));
+              toast(t('Im neuen Tab anmelden – danach ordnet die Agentur den Kanal diesem Unternehmen zu'));
             }
           }}
         >
@@ -423,7 +418,7 @@ function ConnectModal({ connectable, onClose }: { connectable: string[]; onClose
         </button>
       }
     >
-      <Field label={t('Plattform')} hint={t('Du meldest dich direkt bei der Plattform an. Der neue Kanal gehört danach automatisch zu diesem Sub-Account.')}>
+      <Field label={t('Plattform')} hint={t('Du autorisierst dein Konto direkt bei der Plattform. Ein Postiz-Konto ist nicht nötig. Danach ordnet die Agentur den Kanal diesem Unternehmen zu.')}>
         <Select value={p} onChange={setP} options={connectable.map((c) => [c, CONNECT_LABELS[c] ? t(CONNECT_LABELS[c]) : c])} />
       </Field>
     </Modal>

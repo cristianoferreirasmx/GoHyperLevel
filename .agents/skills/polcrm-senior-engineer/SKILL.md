@@ -114,3 +114,65 @@ npm run oss:check
 - Security guide: https://docs.gohyperlevel.com/security/
 - Railway deploy guide: https://docs.gohyperlevel.com/deploy/
 - Supabase security: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+### POLCRM-specific regression lessons
+
+- The product's canonical brand is **POLCRM IA**. Keep `DEFAULT_BRANDING.name` in `server/modules/agency.ts` and `DEFAULT_NAME` in `server/services/pwa-devices.ts` aligned; the web manifest and generated PWA icons must return to the stock state when branding is reset to POLCRM IA. Legacy persisted names `GoHigh` and `HyperLevel` must normalize to POLCRM IA.
+- Tests that exercise persisted agency branding must seed `agency_settings` themselves; the default branding is not necessarily persisted before the first agency settings write.
+- The role-template migration `002-tasks-area` adds the `tasks` permission to existing roles that include `contacts`. Assertions must include this deliberate dependency rather than weakening the migration.
+- HR document files are named from `hr_documents.id` plus the MIME-derived extension; they do not have a `file` column. Tenant erasure must explicitly include this mapping and test that the actual file disappears while shared media remains.
+- Every continuation line in `.env.example` must remain a comment. Docker Compose parses that file as dotenv input; a dangling explanatory line can break packaging even when the variable definitions are valid.
+- Railway build logs must be tied to the exact deployment commit and branch before changing the current Dockerfile. Railpack's Dockerfile validation requires an explicit cache-mount `id` in its supported format and rejects Docker `VOLUME`; persistent storage is configured as a Railway Volume mounted at `/data`. See https://docs.railway.com/builds/dockerfiles and https://docs.railway.com/volumes.
+
+### Postiz customer onboarding and WhatsApp Embedded Signup
+
+- For customer-owned social accounts, use Postiz `POST /api/public/v1/integrations/connect` with `integration` and an absolute `redirectUrl`. Do not use `GET /social/:provider` for a customer; that flow is for the operator's own already-authenticated Postiz session. The returned connect link does not require the customer to create a Postiz account. The redirect and a before/after integration-list diff are not proof of ownership. Never map a newly observed integration to the initiating tenant by timing or snapshot comparison; require a verified signed callback containing the canonical integration ID, or keep the channel unassigned for explicit agency mapping.
+- Keep one agency-level Postiz URL/API key; never ask each customer for a Postiz API key. Encrypt the API key at rest with `sealSecret`, decrypt only server-side, migrate legacy plaintext settings, and never return the secret to the browser.
+- WhatsApp onboarding must target Meta Embedded Signup v4: v2/v3 were deprecated on 2026-10-15. The customer flow requires the JavaScript SDK and a Facebook Login for Business configuration; send the one-time code to the backend immediately (30-second TTL), exchange it server-to-server, store the business token encrypted, subscribe the app to the customer's WABA webhooks, and register the phone number when the selected flow requires it. Coexistence flows differ and must not be blindly registered again.
+- Embedded Signup is not enabled merely by code. The platform must qualify as a Meta Tech Provider or Solution Partner and obtain Advanced Access/App Review for the permissions selected in its configuration. Do not claim production onboarding until those approvals and a real customer test are complete.
+
+
+### Postiz multi-tenant ownership safety (2026-12-16)
+
+- The current Postiz public connect-link flow stores the Postiz organization/provider in Redis and returns to the supplied redirectUrl, but its public API does not return the created integration ID in that redirect. The callback response exposes returnURL separately in Postiz's own frontend flow; the external redirect is not an ownership proof.
+- Never assign a channel to a tenant by comparing a before/after /integrations snapshot. It races across simultaneous customer connects and can claim an unrelated manual connection.
+- Until Postiz is extended to return a signed, one-time integration ID (or a per-tenant Postiz organization is used), keep newly connected channels unassigned and require an agency admin to map them explicitly. This is fail-closed: it may delay activation, but it cannot silently cross tenant boundaries.
+- Regression tests must prove that a newly visible, unassigned Postiz channel is not returned by /api/social for any tenant until an authorized agency mapping is written. Also test concurrent connects, duplicate callbacks, cancelled/expired links and manual Postiz-side connections.
+
+- Agency mapping endpoint must verify the integration ID exists in the current Postiz organization before assigning it to one or more locations. Tenant mappings are allow-listed against the live agency channel inventory; never accept arbitrary channel IDs from client input.
+
+
+### Postiz callback implementation research (2026-12-16)
+
+- Community investigation: Postiz discussion #1308 proposes extending the public OAuth start endpoint `GET /public/v1/social/:integration` with a caller `return_url`, storing it against OAuth `state` in Redis, then appending the canonical `integration.id` to the caller redirect after both direct and two-step OAuth completion. This is a proposal/discussion, not proof that upstream has merged or shipped the feature: https://github.com/gitroomhq/postiz-app/discussions/1308.
+- Current `POST /public/v1/integrations/connect` is a connect-link page with optional `redirectUrl`; the controller delegates to `createConnectLink(org.id, integration, redirectUrl)`. Do not assume this redirect includes the canonical integration ID. Confirm the exact deployed Postiz version and callback behavior before consuming an ID.
+- The likely implementation path is a maintained POLCRM Postiz fork: add validated `return_url` handling to the public OAuth-start route, persist it by unguessable OAuth state with the same expiry as state/code verifier, then append the canonical integration ID only after successful provider callback and any second-step completion. Preserve existing behavior when no return URL is supplied. Never accept arbitrary open-redirect destinations: validate against configured POLCRM callback origins/paths.
+- POLCRM callback must use an opaque one-time nonce bound to a pending connection row (tenant/location, provider, expiry, expected Postiz organization, status). Verify a server-side HMAC signature or authenticated server-to-server callback; verify nonce, provider, tenant, timestamp/expiry, canonical integration ID against a fresh Postiz inventory; consume nonce atomically and make callback idempotent. A browser query parameter containing an ID alone is not trusted ownership proof.
+- Test direct OAuth, two-step OAuth, provider cancellation, expired state, duplicate/replayed callback, signature tampering, simultaneous connects for two tenants, manual Postiz-side connection during a pending flow, provider mismatch, Postiz outage and channel already assigned. Tenant visibility must remain denied until atomic verified assignment succeeds.
+- Do not switch POLCRM to `GET /social/:provider` or implement the Postiz fork solely from discussion text without checking current upstream controller, callback handler, continuation frontend and deployed version. The existing connect-link experience remains the safe interim path with explicit agency assignment.
+- The Agency → Integrations UI must not claim that customer channels are automatically assigned. It must clearly explain that newly connected channels remain unassigned until an agency admin maps them to the correct project. This copy is part of the tenant-safety control, not cosmetic text.
+
+
+### Postiz Connect Link release contract (verified 2026-12-16)
+
+- Postiz release notes for v2.26.0 document `POST /public/v1/integrations/connect` as a one-hour connect link. The optional `redirectUrl` sends the person back to the caller app; it does not document returning the canonical integration ID. Treat the redirect as navigation/UX only, never as proof that a channel belongs to the pending tenant. Source: https://github.com/gitroomhq/postiz-app/releases.
+- The public OAuth-start controller currently exposes `GET /public/v1/social/:integration` with provider state, but no caller `return_url` parameter. Community discussion #1308 contains an implementation proposal whose checklist remains pending; do not describe it as shipped. Source: https://github.com/gitroomhq/postiz-app/discussions/1308 and https://github.com/gitroomhq/postiz-app/blob/main/apps/backend/src/public-api/routes/v1/public.integrations.controller.ts.
+- Connect Link support is not universal. Providers requiring external setup/credentials or app passwords must be classified as manual/unsupported in the POLCRM UI, not presented as one-click OAuth. The connect flow must surface expiry and allow the customer to restart it without creating duplicate tenant mappings.
+- Acceptance test for the current interim implementation: start a connect link, confirm the response says `pending_assignment`, simulate a new Postiz integration appearing, confirm it is invisible to every location until explicit agency mapping, then confirm only the authorized mapped location can read/use it. Repeat with two locations connecting concurrently and with a pre-existing/manual Postiz channel.
+
+
+### Atomic social-channel reassignment regression (2026-12-16)
+
+- Replacing a channel's location allow-list is a single database transaction: validate every requested location first, then delete and reinsert mappings inside `db.tx()`. Never leave the channel unassigned or partially assigned if any insert fails.
+- Regression coverage deliberately installs a SQLite trigger that aborts one insert after the mapping delete/first insert. The API must fail and the prior valid mapping must remain unchanged. Run the targeted social test and the full suite before merging.
+
+### WhatsApp Embedded Signup v4 research (2026-12-16)
+
+- For new customer onboarding, target Meta's Facebook Login for Business + WhatsApp Embedded Signup v4. Meta's v4 transition is time-sensitive: provider guidance states v2/v3 retirement on 2026-10-15 for new onboarding. Do not ship a new flow built only against v2/v3.
+- Embedded Signup is not just a browser popup. The server-side completion flow must securely process the authorization code and returned WABA/phone-number identifiers, exchange credentials through the approved Meta flow, fetch/validate shared WABA assets, add the required system user, register the phone number, configure webhooks and approved templates, and persist the resulting credentials encrypted and scoped to the correct tenant.
+- Before production onboarding, the Meta app must satisfy the relevant Tech Provider/Solution Partner prerequisites, business verification, App Review and Advanced Access for the permissions required by the configured v4 products. The customer must explicitly authorize the assets. Do not promise zero-configuration if Meta approval or business verification is still pending.
+- Keep the existing manual Meta credential path available as a controlled fallback during development, but do not label it plug-and-play. Add an in-product v4 onboarding state machine (started, customer_cancelled, code_received, exchanging, assets_validated, phone_registered, webhook_ready, connected, failed) with safe retries and idempotency.
+- Bind every onboarding attempt to an authenticated tenant, one-time state/nonce, provider app/configuration, expiry and expected callback origin. Validate the returned WABA and phone IDs against the assets actually shared with the app before writing tenant configuration. Never trust IDs supplied only by the browser.
+- Test successful new WABA onboarding, existing WABA onboarding, cancellation, expired/replayed state, invalid code, missing permissions, multiple phone numbers, phone already registered, webhook verification, token refresh/expiry, duplicate callbacks and two tenants onboarding concurrently. Verify cross-tenant denial for every resulting account and webhook route.
+- Do not claim Meta onboarding is complete until the app review/advanced access and an end-to-end test using a real Meta test business have passed. A mocked Graph API test proves application logic only.
+- Sources reviewed: Meta Embedded Signup collection (https://www.postman.com/meta/whatsapp-business-platform/documentation/du6gzjv/embedded-signup), Meta/Twilio v4 migration guidance (https://help.twilio.com/articles/54890520784027), and Meta Tech Provider onboarding guide (https://static0.twilio.com/docs/whatsapp/isv/tech-provider-program/integration-guide).

@@ -2,7 +2,7 @@
 
 # Social Planner: client approval and evergreen categories
 
-The Social Planner schedules posts for the channels of a sub-account through a self-hosted Postiz instance (set it up under *Agency → Integrations*, see [self-hosting.md](self-hosting.md) and [api.md](api.md)). This page describes two extensions: **client approval by link** and **evergreen categories**.
+The Social Planner schedules posts for the channels of a sub-account through the agency's centrally configured Postiz instance (set it up once under *Agency → Integrations*; the API key is encrypted at rest). Each customer starts authorization through Postiz's `POST /integrations/connect` flow: they authorize the network and return to POLCRM IA; they do **not** need a Postiz account or Postiz dashboard login. Do not use `GET /social/:provider` for customer onboarding; that endpoint is for an operator connecting their own Postiz account. **Important:** Postiz's current redirect does not return a canonical integration ID. For tenant safety, a newly connected channel remains unassigned until an agency admin explicitly maps it to the correct company under *Agency → Social*. POLCRM IA must never guess ownership from a before/after integration list: concurrent or manual connections can otherwise expose one company's channel to another. Fully automatic assignment requires a Postiz extension that returns a signed, one-time integration ID (or isolated Postiz organizations per tenant). This page describes two extensions: **client approval by link** and **evergreen categories**.
 
 ## Client approval (magic link)
 
@@ -24,3 +24,5 @@ The Social Planner schedules posts for the channels of a sub-account through a s
 ## For developers
 
 `server/modules/social-approval.ts` (tables `social_approval_links`, `social_approvals`) and `server/modules/social-queues.ts` (tables `social_queues`, `social_queue_items`, `social_queue_runs`; schedule purely in `cleanSlots`/`nextSlot`, scheduler via `app.onTick`, hook `app.services.socialQueues.run`) both post through `app.services.socialPost` from `modules/social.ts` – one registry line `...gapsSitesModules`. Interface: `web/src/pages/SocialExtras.tsx` (its own chunk). Tests: `tests/gaps-sites-marketing.test.ts` (with a fake Postiz).
+
+Agency channel mapping is an explicit administrative operation. Before saving a mapping, POLCRM IA refreshes the agency's Postiz channel inventory and rejects IDs that do not exist there. A successful mapping is then the only source of tenant visibility.

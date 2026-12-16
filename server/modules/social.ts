@@ -2,12 +2,13 @@ import type { App, Module } from '../core/app.js';
 import { HttpError, bad, notFound, str } from '../core/http.js';
 import { render } from '../core/template.js';
 import { id, now } from '../core/util.js';
+import { isSealed, openIfSealed, sealSecret } from '../core/secrets.js';
 import { postiz, postizBase, type PostizConfig } from '../services/postiz.js';
 
 /**
- * Social planner: plan and publish posts on the clients' social channels. The posting itself (OAuth
- * tokens, platform APIs, scheduler) is done by a self-hosted Postiz; this module talks to its public
- * API, keeps which channel belongs to which sub-account, and adds a workflow action.
+ * Social planner: plan and publish posts on client social channels. Postiz handles OAuth tokens,
+ * platform APIs and scheduling; this module calls its public API and enforces tenant-to-channel
+ * ownership. Newly connected channels stay unassigned until an agency admin verifies and maps them.
  */
 
 /** Platforms the simple composer can post to, with the settings Postiz needs for them. */
@@ -43,7 +44,14 @@ export function postizConfig(app: App): PostizConfig | null {
   const row = app.db.get('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
   const v = row ? JSON.parse(row.value) : {};
   const url = v.url || process.env.PGHL_POSTIZ_URL || '';
-  const api_key = v.api_key || process.env.PGHL_POSTIZ_KEY || '';
+  const rawKey = typeof v.api_key === 'string' ? v.api_key : '';
+  const savedKey = rawKey ? openIfSealed(app, rawKey) : '';
+  // Older releases stored the agency API key as plaintext. Re-seal it on first read; never return it to the client.
+  if (rawKey && savedKey && !isSealed(rawKey)) {
+    const next = { ...v, api_key: sealSecret(app, savedKey) };
+    app.db.run('UPDATE agency_settings SET value = ? WHERE key = ?', JSON.stringify(next), 'postiz');
+  }
+  const api_key = savedKey || process.env.PGHL_POSTIZ_KEY || '';
   return url && api_key ? { url, api_key } : null;
 }
 
@@ -55,10 +63,6 @@ export const socialModule: Module = {
       `
       CREATE TABLE social_channels (
         integration_id TEXT PRIMARY KEY, location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE, assigned_at TEXT NOT NULL
-      );
-      CREATE TABLE social_connects (
-        id TEXT PRIMARY KEY, location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE, provider TEXT NOT NULL,
-        known TEXT NOT NULL, created_at TEXT NOT NULL
       );
       CREATE TABLE social_posts (
         id TEXT PRIMARY KEY, location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE, postiz_ids TEXT NOT NULL,
@@ -100,22 +104,14 @@ export const socialModule: Module = {
       return c;
     };
 
-    /** All Postiz channels; hands newly connected ones to the sub-account that started the connection. */
+    /** All channels in the agency's Postiz organization. Tenant visibility is controlled only by social_channels. */
     const allChannels = async (fresh = false): Promise<any[]> => {
       const cfg = cfgOrFail();
       if (fresh) dropCache('integrations');
       const list: any[] = await cached('integrations', TTL.integrations, () => postiz(cfg, 'GET', '/integrations'));
-      const assigned = new Set(db.all('SELECT integration_id FROM social_channels').map((r) => r.integration_id));
-      const since = new Date(Date.now() - 60 * 60_000).toISOString();
-      db.run('DELETE FROM social_connects WHERE created_at < ?', since);
-      for (const c of db.all('SELECT * FROM social_connects ORDER BY created_at')) {
-        const known = new Set(JSON.parse(c.known));
-        const added = list.find((i) => !assigned.has(i.id) && !known.has(i.id) && i.identifier === c.provider);
-        if (!added) continue;
-        db.run('INSERT OR IGNORE INTO social_channels (integration_id, location_id, assigned_at) VALUES (?, ?, ?)', added.id, c.location_id, now());
-        db.run('DELETE FROM social_connects WHERE id = ?', c.id);
-        assigned.add(added.id);
-      }
+      // Postiz's connect-link redirect does not return a trustworthy integration ID.
+      // Never infer tenant ownership from a before/after snapshot: concurrent or manual
+      // connections can otherwise leak one company's channel into another company.
       return list;
     };
     const channelsOf = async (locationId: string, fresh = false) => {
@@ -253,22 +249,37 @@ export const socialModule: Module = {
         if (url && !/^https:\/\/[^/\s]+/.test(url)) throw bad('Adresse mit https:// angeben');
         next.url = url;
       }
-      if (ctx.body.api_key) next.api_key = str(ctx.body.api_key, 'API-Schlüssel', { max: 300 });
-      if (next.url && next.api_key) {
-        const ok = await postiz<any>({ url: next.url, api_key: next.api_key }, 'GET', '/is-connected');
+      const submittedKey = ctx.body.api_key ? str(ctx.body.api_key, 'API-Schlüssel', { max: 300 }) : '';
+      if (submittedKey) next.api_key = sealSecret(app, submittedKey);
+      // Preserve encryption when an agency edits only the URL on a legacy plaintext configuration.
+      if (typeof next.api_key === 'string' && next.api_key && !isSealed(next.api_key)) next.api_key = sealSecret(app, next.api_key);
+      const testKey = submittedKey || postizConfig(app)?.api_key || '';
+      if (next.url && testKey) {
+        const ok = await postiz<any>({ url: next.url, api_key: testKey }, 'GET', '/is-connected');
         if (!ok?.connected) throw bad('Postiz meldet: Schlüssel nicht verbunden');
       }
       db.run('INSERT INTO agency_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'postiz', JSON.stringify(next));
       cache.clear();
       return { ok: true, url: next.url ?? '', key_set: !!(next.url && next.api_key) };
     });
-    router.put('/api/agency/social/channels/:id', 'admin', (ctx) => {
+    router.put('/api/agency/social/channels/:id', 'admin', async (ctx) => {
+      // Only map a channel that currently exists in the agency's Postiz organization.
+      // This prevents typos, stale IDs and foreign IDs from becoming tenant mappings.
+      const list = await allChannels(true);
+      if (!list.some((channel) => channel.id === ctx.params.id)) throw notFound('Canal não encontrado no Postiz');
       // location_ids replaces the whole list; location_id (single) stays supported.
       const ids: string[] = Array.isArray(ctx.body.location_ids) ? ctx.body.location_ids.map(String) : ctx.body.location_id ? [String(ctx.body.location_id)] : [];
       for (const l of ids) if (!app.location(l)) throw notFound('Sub-Account nicht gefunden');
-      db.run('DELETE FROM social_channels WHERE integration_id = ?', ctx.params.id);
-      for (const l of new Set(ids)) db.run('INSERT INTO social_channels (integration_id, location_id, assigned_at) VALUES (?, ?, ?)', ctx.params.id, l, now());
-      return { ok: true, location_ids: [...new Set(ids)] };
+      // Replace the complete assignment atomically. If any insert fails (for example, a
+      // foreign-key/constraint error), the previous valid tenant mapping must remain intact.
+      const uniqueIds = [...new Set(ids)];
+      db.tx(() => {
+        db.run('DELETE FROM social_channels WHERE integration_id = ?', ctx.params.id);
+        for (const locationId of uniqueIds) {
+          db.run('INSERT INTO social_channels (integration_id, location_id, assigned_at) VALUES (?, ?, ?)', ctx.params.id, locationId, now());
+        }
+      });
+      return { ok: true, location_ids: uniqueIds };
     });
 
     // --- the planner of one sub-account ------------------------------------------------
@@ -280,8 +291,6 @@ export const socialModule: Module = {
         channels: await channelsOf(ctx.locationId, ctx.query.get('refresh') === '1'),
         providers: PROVIDERS,
         connectable: CONNECTABLE,
-        // The Postiz address only for the agency (clients see the white-labelled planner).
-        postiz_url: ctx.user?.role === 'admin' ? postizBase(cfg.url) : undefined,
       };
     });
     router.get('/api/social/posts', 'location', async (ctx) => {
@@ -325,16 +334,19 @@ export const socialModule: Module = {
       const days = [7, 30, 90].includes(Number(ctx.query.get('days'))) ? Number(ctx.query.get('days')) : 30;
       return cached(`analytics:${ctx.params.integration}:${days}`, TTL.analytics, () => postiz(cfg, 'GET', `/analytics/${encodeURIComponent(ctx.params.integration)}?date=${days}`));
     });
-    // Connect a new channel: Postiz hands out the platform's login link; the new channel is then
-    // assigned to this sub-account automatically (see allChannels).
+    // Start a customer OAuth flow. The resulting Postiz channel is deliberately not assigned
+    // automatically because the current connect-link redirect does not carry a canonical ID.
     router.post('/api/social/connect/:provider', 'location', async (ctx) => {
       const cfg = cfgOrFail();
       if (!CONNECTABLE.includes(ctx.params.provider)) throw bad('Diese Plattform lässt sich hier nicht verbinden');
-      const known = (await allChannels(true)).map((i) => i.id);
-      const r = await postiz<any>(cfg, 'GET', `/social/${encodeURIComponent(ctx.params.provider)}`);
-      if (!r?.url) throw new HttpError(502, 'Postiz hat keinen Login-Link geliefert');
-      db.insert('social_connects', { id: id(), location_id: ctx.locationId, provider: ctx.params.provider, known, created_at: now() });
-      return { url: r.url };
+      const redirectUrl = new URL('/app/social?postiz=connected', app.baseUrl()).toString();
+      // This is the customer onboarding endpoint. Postiz currently redirects without
+      // a canonical integration ID, so assignment is deliberately left to an agency
+      // admin. A future Postiz callback extension can safely automate this with a
+      // signed, one-time integration ID; snapshot-diff matching is not tenant-safe.
+      const r = await postiz<any>(cfg, 'POST', '/integrations/connect', { integration: ctx.params.provider, redirectUrl });
+      if (!r?.url) throw new HttpError(502, 'Postiz hat keinen Verbindungslink geliefert');
+      return { url: r.url, pending_assignment: true };
     });
   },
 };

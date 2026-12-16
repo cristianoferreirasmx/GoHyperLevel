@@ -29,6 +29,7 @@ O POLCRM IA é construído sobre o projeto open source GoHyperLevel, com persona
   <a href="#how-it-compares"><b>Comparison</b></a> ·
   <a href="#ai--mcp"><b>AI & MCP</b></a> ·
   <a href="#open-for-contributions"><b>Contribute</b></a> ·
+  <a href="docs/POLCRM-IA-HOMOLOGACAO.md"><b>Homologação</b></a> ·
   <a href="docs/roadmap.md"><b>Roadmap</b></a> ·
   <a href="README.de.md"><b>Deutsch</b></a>
 </p>

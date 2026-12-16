@@ -576,7 +576,7 @@ function Integrations() {
       {v.connected && (
         <div className="card" style={{ flex: '2 1 480px' }}>
           <h2>Kanäle → Projekte</h2>
-          <p className="muted small">Ein Kanal kann mehreren Projekten dienen (z. B. dein X-Account für die Agentur und ein Produkt). Verbindet ein Kunde selbst einen Kanal, wird er automatisch zugeordnet.</p>
+          <p className="muted small">Um die Kundendaten sicher zu trennen, bleiben neu verbundene Kanäle zunächst ohne Projektzuordnung. Ordne jeden Kanal hier ausdrücklich dem richtigen Projekt zu; erst danach ist er für diesen Kunden im Social Planner sichtbar. Ein Kanal kann mehreren Projekten dienen.</p>
           {v.channels.length ? (
             <table className="t">
               <tbody>

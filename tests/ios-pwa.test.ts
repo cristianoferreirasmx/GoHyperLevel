@@ -201,7 +201,7 @@ describe('routes', () => {
     for (let dy = -120; dy <= 120; dy += 8) for (let dx = -120; dx <= 120; dx += 8) seen.add(pixel(splash.buf, cx + dx, cy + dy).join(','));
     expect(seen.has('225,29,72')).toBe(true);
     // back to the stock look
-    await t.api.patch('/api/agency/branding', { name: 'HyperLevel', color: '#2563eb' });
+    await t.api.patch('/api/agency/branding', { name: 'POLCRM IA', color: '#2563eb' });
     expect((await (await t.api.raw('/manifest.webmanifest')).json()).icons[0].src).toBe('/icon-192.png');
   });
 

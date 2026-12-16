@@ -36,7 +36,7 @@ const fake = (async (input: any, init: any = {}) => {
     return json({ ok: true });
   }
   if (path.startsWith('/analytics/')) return json([{ label: 'Followers', data: [{ total: '120', date: '2026-10-01' }], percentageChange: 5 }]);
-  if (path.startsWith('/social/')) return json({ url: 'https://twitter.com/i/oauth2/authorize?state=abc' });
+  if (path === '/integrations/connect' && init.method === 'POST') return json({ url: 'https://postiz.test/integrations/connect?token=connect-token' });
   return json({ message: 'nope' }, 404);
 }) as unknown as typeof fetch;
 
@@ -61,6 +61,20 @@ describe('social planner (Postiz)', () => {
     const ag = (await t.api.get('/api/agency/social')).data;
     expect(ag.connected).toBe(true);
     expect(JSON.stringify(ag)).not.toContain('good-key');
+    const stored = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
+    expect(JSON.parse(stored.value).api_key).toMatch(/^v[12]:/);
+    // Legacy plaintext settings are migrated to encrypted storage on read.
+    const legacy = JSON.parse(stored.value);
+    legacy.api_key = 'good-key';
+    t.app.db.run('UPDATE agency_settings SET value = ? WHERE key = ?', JSON.stringify(legacy), 'postiz');
+    expect((await t.api.get('/api/agency/social')).data.connected).toBe(true);
+    const migrated = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
+    expect(JSON.parse(migrated.value).api_key).toMatch(/^v[12]:/);
+    expect(JSON.parse(migrated.value).api_key).not.toBe('good-key');
+    await t.api.patch('/api/agency/social', { url: 'https://postiz-updated.test' });
+    const afterUrlEdit = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
+    expect(JSON.parse(afterUrlEdit.value).api_key).toMatch(/^v[12]:/);
+    expect(JSON.parse(afterUrlEdit.value).api_key).not.toBe('good-key');
     expect(ag.channels).toHaveLength(4);
   });
 
@@ -70,7 +84,7 @@ describe('social planner (Postiz)', () => {
     const s = (await t.api.get('/api/social')).data;
     expect(s.channels.map((c: any) => c.id).sort()).toEqual(['int-li', 'int-x', 'int-yt']);
     expect(s.channels.find((c: any) => c.id === 'int-yt').supported).toBe(false);
-    expect(s.postiz_url).toBe('https://postiz.test');
+    expect(s).not.toHaveProperty('postiz_url');
 
     // Validation: foreign channel, too long for X, unsupported platform, past date.
     expect((await t.api.post('/api/social/posts', { content: 'Hallo', integration_ids: ['int-agency'], type: 'now' })).status).toBe(400);
@@ -104,20 +118,42 @@ describe('social planner (Postiz)', () => {
     expect((await t.api.get('/api/social/analytics/int-agency')).status).toBe(404);
   });
 
-  it('assigns a newly connected channel to the sub-account that connected it', async () => {
+  it('does not infer tenant ownership from Postiz snapshots; agency must assign the channel', async () => {
+    calls.length = 0;
     const r = await t.api.post('/api/social/connect/x');
-    expect(r.data.url).toContain('twitter.com');
+    expect(r.data.url).toContain('postiz.test/integrations/connect');
+    expect(r.data.pending_assignment).toBe(true);
+    const connect = calls.find((c) => c.path === '/integrations/connect' && c.method === 'POST')!;
+    expect(connect.body).toMatchObject({ integration: 'x', redirectUrl: 'http://localhost/app/social?postiz=connected' });
+
+    // A newly visible channel is not silently exposed to the tenant that happened
+    // to have a pending OAuth flow. The Postiz redirect contains no canonical ID.
     integrations = [...integrations, { id: 'int-new', name: 'Neu', identifier: 'x', picture: '', disabled: false, profile: 'neu' }];
-    const s = (await t.api.get('/api/social?refresh=1')).data;
-    expect(s.channels.map((c: any) => c.id)).toContain('int-new');
-    expect(s.channels.map((c: any) => c.id)).not.toContain('int-agency');
+    expect((await t.api.get('/api/social?refresh=1')).data.channels.map((c: any) => c.id)).not.toContain('int-new');
+    const agency = (await t.api.get('/api/agency/social')).data;
+    expect(agency.channels.find((c: any) => c.id === 'int-new').location_ids).toEqual([]);
+
+    // Only an authenticated agency admin can explicitly map the channel.
+    expect((await t.api.put('/api/agency/social/channels/not-in-postiz', { location_id: t.api.location })).status).toBe(404);
+    expect((await t.api.put('/api/agency/social/channels/int-new', { location_id: t.api.location })).status).toBe(200);
+    expect((await t.api.get('/api/social?refresh=1')).data.channels.map((c: any) => c.id)).toContain('int-new');
     expect((await t.api.post('/api/social/connect/listmonk')).status).toBe(400);
-    // One channel for two projects.
+    // One channel may be assigned to more than one project by an agency admin.
     const other = (await t.api.post('/api/locations', { name: 'Produkt' })).data.id;
     expect((await t.api.put('/api/agency/social/channels/int-x', { location_ids: [t.api.location, other] })).data.location_ids).toHaveLength(2);
     const ag = (await t.api.get('/api/agency/social')).data.channels.find((c: any) => c.id === 'int-x');
     expect(ag.location_ids.sort()).toEqual([t.api.location, other].sort());
-    expect((await t.api.get('/api/social?refresh=1')).data.channels.map((c: any) => c.id)).toContain('int-x');
+
+    // A failed replacement must roll back instead of deleting the previous valid mapping.
+    await t.api.put('/api/agency/social/channels/int-x', { location_id: t.api.location });
+    t.app.db.raw.exec(
+      "CREATE TRIGGER reject_social_channel_mapping BEFORE INSERT ON social_channels WHEN NEW.location_id = '" + other + "' BEGIN SELECT RAISE(ABORT, 'simulated mapping failure'); END;",
+    );
+    const failedReplacement = await t.api.put('/api/agency/social/channels/int-x', { location_ids: [other, t.api.location] });
+    expect(failedReplacement.status).toBe(500);
+    t.app.db.raw.exec('DROP TRIGGER reject_social_channel_mapping');
+    const afterFailedReplacement = (await t.api.get('/api/agency/social')).data.channels.find((c: any) => c.id === 'int-x');
+    expect(afterFailedReplacement.location_ids).toEqual([t.api.location]);
   });
 
   it('posts drafts from workflows', async () => {
