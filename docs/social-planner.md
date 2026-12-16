@@ -2,7 +2,7 @@
 
 # Social Planner: client approval and evergreen categories
 
-The Social Planner schedules posts for the channels of a sub-account through a self-hosted Postiz instance (set it up under *Agency → Integrations*, see [self-hosting.md](self-hosting.md) and [api.md](api.md)). This page describes two extensions: **client approval by link** and **evergreen categories**.
+The Social Planner schedules posts for the channels of a sub-account through the agency's centrally configured Postiz instance (set it up once under *Agency → Integrations*; the API key is encrypted at rest). Each customer connects their own social account through Postiz's `POST /integrations/connect` flow: they authorize the network and return to POLCRM IA; they do **not** need a Postiz account or Postiz dashboard login. Do not use `GET /social/:provider` for customer onboarding; that endpoint is for an operator connecting their own Postiz account. The planner keeps the channel-to-sub-account mapping server-side. This page describes two extensions: **client approval by link** and **evergreen categories**.
 
 ## Client approval (magic link)
 
