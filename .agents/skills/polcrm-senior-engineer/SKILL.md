@@ -159,3 +159,9 @@ npm run oss:check
 - The public OAuth-start controller currently exposes `GET /public/v1/social/:integration` with provider state, but no caller `return_url` parameter. Community discussion #1308 contains an implementation proposal whose checklist remains pending; do not describe it as shipped. Source: https://github.com/gitroomhq/postiz-app/discussions/1308 and https://github.com/gitroomhq/postiz-app/blob/main/apps/backend/src/public-api/routes/v1/public.integrations.controller.ts.
 - Connect Link support is not universal. Providers requiring external setup/credentials or app passwords must be classified as manual/unsupported in the POLCRM UI, not presented as one-click OAuth. The connect flow must surface expiry and allow the customer to restart it without creating duplicate tenant mappings.
 - Acceptance test for the current interim implementation: start a connect link, confirm the response says `pending_assignment`, simulate a new Postiz integration appearing, confirm it is invisible to every location until explicit agency mapping, then confirm only the authorized mapped location can read/use it. Repeat with two locations connecting concurrently and with a pre-existing/manual Postiz channel.
+
+
+### Atomic social-channel reassignment regression (2026-12-16)
+
+- Replacing a channel's location allow-list is a single database transaction: validate every requested location first, then delete and reinsert mappings inside `db.tx()`. Never leave the channel unassigned or partially assigned if any insert fails.
+- Regression coverage deliberately installs a SQLite trigger that aborts one insert after the mapping delete/first insert. The API must fail and the prior valid mapping must remain unchanged. Run the targeted social test and the full suite before merging.
