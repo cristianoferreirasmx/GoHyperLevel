@@ -410,7 +410,7 @@ function ConnectModal({ connectable, onClose }: { connectable: string[]; onClose
             const r = await act(() => api.post(`/api/social/connect/${p}`));
             if (r?.url) {
               window.open(r.url, '_blank', 'noopener');
-              toast(t('Im neuen Tab anmelden – danach erscheint der Kanal hier'));
+              toast(t('Im neuen Tab anmelden – danach ordnet die Agentur den Kanal diesem Unternehmen zu'));
             }
           }}
         >
@@ -418,7 +418,7 @@ function ConnectModal({ connectable, onClose }: { connectable: string[]; onClose
         </button>
       }
     >
-      <Field label={t('Plattform')} hint={t('Du autorisierst dein Konto direkt bei der Plattform. Ein Postiz-Konto ist nicht nötig; der Kanal wird automatisch diesem Sub-Account zugeordnet.')}>
+      <Field label={t('Plattform')} hint={t('Du autorisierst dein Konto direkt bei der Plattform. Ein Postiz-Konto ist nicht nötig. Danach ordnet die Agentur den Kanal diesem Unternehmen zu.')}>
         <Select value={p} onChange={setP} options={connectable.map((c) => [c, CONNECT_LABELS[c] ? t(CONNECT_LABELS[c]) : c])} />
       </Field>
     </Modal>
