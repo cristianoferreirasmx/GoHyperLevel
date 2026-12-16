@@ -17,7 +17,7 @@ function ResultLine({ r }: { r?: Result }) {
 }
 
 
-/** Meta Embedded Signup v4: authorization happens in Meta's popup; tokens never reach the browser. */
+/** Meta Embedded Signup v5: authorization happens in Meta's popup; tokens never reach the browser. */
 function EmbeddedWhatsAppSignup() {
   const cfg = useLoad(() => api.get<{ enabled: boolean; app_id: string; config_id: string; api_version: string }>('/api/settings/meta/embedded-signup/config'), []);
   const [state, setState] = useState('');
@@ -65,7 +65,8 @@ function EmbeddedWhatsAppSignup() {
       if (payload.event === 'ERROR') { setState('Meta informou um erro durante a autorização. Tente novamente.'); return; }
       if (payload.event === 'FINISH' || payload.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
         const data = payload.data ?? {};
-        if (data.waba_id && data.phone_number_id) assetsRef.current = { waba_id: String(data.waba_id), phone_number_id: String(data.phone_number_id) };
+        const messagingAccountId = data.messaging_account_ids?.[0] ?? data.waba_id;
+        if (messagingAccountId && data.phone_number_id) assetsRef.current = { waba_id: String(messagingAccountId), phone_number_id: String(data.phone_number_id) };
         void complete();
       }
     };
@@ -84,12 +85,12 @@ function EmbeddedWhatsAppSignup() {
       else if (response?.status !== 'connected') setState('Autorização não concluída. Você pode tentar novamente.');
     }, {
       config_id: cfg.data!.config_id, response_type: 'code', override_default_response_type: true,
-      extras: { setup: {} },
+      extras: { version: 'v5', setup: {} },
     });
   };
 
   if (cfg.loading) return <p className="muted small">Carregando conexão segura do WhatsApp…</p>;
-  if (!cfg.data?.enabled) return <p className="muted small">Conexão automática indisponível: a agência precisa configurar as credenciais e a configuração v4 da Meta no servidor. A conexão manual permanece disponível.</p>;
+  if (!cfg.data?.enabled) return <p className="muted small">Conexão automática indisponível: a agência precisa configurar as credenciais e a configuração v5 da Meta no servidor. A conexão manual permanece disponível.</p>;
   return <div className="card" style={{ marginBottom: 12 }}>
     <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <div><b>Conectar com a Meta</b><p className="muted small">Autorize sua conta e selecione o número sem copiar tokens ou IDs.</p></div>
