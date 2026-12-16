@@ -301,8 +301,10 @@ describe('SaaS mode', () => {
     // Neither the browser that submitted the form nor the one that paid may receive the invite token.
     const done = await t.api.raw(`/signup/done?session_id=${sessionId}`, { headers: { cookie: browser }, redirect: 'manual' });
     expect(done.status).toBe(200);
-    expect(await done.text()).toContain('mia@muster.de');
-    expect(await done.text()).not.toContain('/invite/');
+    const doneText = await done.text();
+    expect(doneText).toContain('mia@muster.de');
+    expect(doneText).not.toContain('/invite/');
+    expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE id = ?', signupId)?.invite_delivery).toBe('sent');
     const other = await t.api.raw(`/signup/done?session_id=${sessionId}`, { redirect: 'manual' });
     expect(other.status).toBe(200);
     expect(await other.text()).not.toContain('/invite/');
@@ -520,6 +522,7 @@ describe('SaaS mode', () => {
     const freeMail = mails.find((m) => m.to === 'gratis@x.de')!;
     expect(freeMail.text).toMatch(/http:\/\/localhost\/invite\/[A-Za-z0-9_-]+/);
     expect(await r.text()).not.toContain('/invite/');
+    expect(t.app.db.get('SELECT invite_delivery FROM saas_signups WHERE email = ?', 'gratis@x.de')?.invite_delivery).toBe('sent');
     const freeInvitePath = freeMail.text.match(/http:\/\/localhost(\/invite\/[A-Za-z0-9_-]+)/)![1];
     expect((await t.api.raw(freeInvitePath)).status).toBe(200);
     const loc = t.app.db.get('SELECT id FROM locations WHERE name = ?', 'Gratis GmbH')!;
