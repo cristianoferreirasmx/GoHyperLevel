@@ -439,7 +439,7 @@ describe('landing page (PGHL_LANDING=1)', () => {
     for (const s of ['49,99 €', '99,99 €', '199 €', 'zzgl. gesetzlicher USt.', 'Gehostet in Deutschland (Frankfurt am Main)']) expect(de.replace(/ /g, ' '), s).toContain(s);
     // The matrix from the research file, with the category chips' CSS in the head.
     expect(home).toContain('.cmpw:has(#cmp-c-crm:checked)');
-    expect(home).toContain('<th scope="col" class="ours">HyperLevel</th>');
+    expect(home).toContain('<th scope="col" class="ours">POLCRM IA</th>');
     // Replaces your stack, with the sources and the disclaimer under it.
     expect(home).toContain('Replaces your stack');
     expect(home).toContain('<a href="https://www.pipedrive.com/pricing" rel="noopener nofollow">Pipedrive</a>');
@@ -461,7 +461,7 @@ describe('landing page (PGHL_LANDING=1)', () => {
   it('puts the result of a shared calculator link into the page and its social title – the live script computes the same', async () => {
     const body = await (await get('/?m=hl&p=pro&n=5&app=1&h=self')).text();
     const save = Math.round((994 * 12) / EUR_USD).toLocaleString('en-GB');
-    expect(body).toContain(`<meta property="og:title" content="I save €${save} a year with HyperLevel instead of HighLevel`);
+    expect(body).toContain(`<meta property="og:title" content="I save €${save} a year with POLCRM IA instead of HighLevel`);
     expect(body).toContain(`You save €${save} a year.`);
     expect(body).toContain('https://x.com/intent/post?text=');
     // The script, fed the page's own data, writes the same number.
@@ -546,16 +546,16 @@ describe('landing page (PGHL_LANDING=1)', () => {
     const body = await (await get('/')).text();
     // the assistant (focus mode) leads the hero's crossfade
     expect(body).toMatch(/<div class="stage"><img src="\/landing\/shot-jarvis\.webp" width="1440" height="900" alt="Focus mode with the AI assistant" fetchpriority="high"/);
-    expect(body).toContain('<img src="/landing/shot-xr.webp" width="1600" height="1000" alt="HyperLevel in the spatial mode for XR headsets" loading="lazy" decoding="async" data-hide>');
+    expect(body).toContain('<img src="/landing/shot-xr.webp" width="1600" height="1000" alt="POLCRM IA in the spatial mode for XR headsets" loading="lazy" decoding="async" data-hide>');
     expect(body).toContain('id="xr" aria-labelledby="xr-h"><div class="wrap"><div class="spot">');
   });
 
-  it('offers the Android app under its HyperLevel name once an APK is uploaded', async () => {
+  it('offers the Android app under its POLCRM IA name once an APK is uploaded', async () => {
     const prev = t.app.services.mobileAppInfo;
     t.app.services.mobileAppInfo = () => ({ version_name: '1.0.3', size: 5 * 1024 * 1024, sha256: 'ab'.repeat(32) });
     try {
       const body = await (await get('/')).text();
-      expect(body).toContain('<a class="dl" href="/downloads/hyperlevel.apk" download><img class="appic" src="/icon.svg"');
+      expect(body).toContain('<a class="dl" href="/downloads/polcrm-ia.apk" download><img class="appic" src="/icon.svg"');
       expect(body).toContain('APK · v1.0.3 · 5.0 MB');
       expect(body).toContain('there is no native iOS app yet');
     } finally {
