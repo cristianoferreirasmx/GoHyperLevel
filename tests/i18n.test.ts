@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error – plain .mjs script without type declarations
 import { checkTranslations, readRegistry, scanSource } from '../scripts/i18n-check.mjs';
 import { pickLocale as serverPick } from '../server/modules/language';
-import { fmtMoney, getLocale, interpolate, intlLocale, pickLocale, preloadLocale, serverText, setLocale, tr } from '../web/src/i18n';
+import { fmtMoney, getLocale, initialLocale, interpolate, intlLocale, pickLocale, preloadLocale, serverText, setLocale, tr } from '../web/src/i18n';
 import { CATALOGS, NAMESPACES } from '../web/src/i18n/registry';
 import { startTestApp } from './helpers';
 
@@ -106,6 +106,7 @@ describe('the language layer', () => {
     await setLocale('pt', { remember: false, also: ['core', 'login', 'shell', 'dashboard', 'contacts', 'deals', 'inbox', 'calendar'] });
     try {
       expect(getLocale()).toBe('pt');
+      expect(initialLocale()).toBe('pt');
       expect(tr('login')('Anmelden')).toBe('Entrar');
       expect(tr('shell')('Kontakte')).toBe('Contatos');
       expect(tr('dashboard')('Neue Kontakte')).toBe('Novos contatos');
@@ -118,17 +119,22 @@ describe('the language layer', () => {
       expect(tr('calendar')('Neuer Kalender')).toBe('Novo calendário');
       expect(tr('calendar')('Kalender gespeichert')).toBe('Calendário salvo');
       expect(tr('core')('Speichern')).toBe('Salvar');
+      // A namespace without a pt-BR catalog uses the complete English catalog instead of German.
+      expect(tr('settings')('Mein Konto')).toBe('Minha conta');
+      expect(tr('settings')('Öffnungen und Klicks messen')).toBe('Track opens and clicks');
+      expect(serverText('Nicht angemeldet')).toBe('Not signed in');
+      expect(serverText('Eine ganz eigene Meldung')).toBe('Ocorreu um erro. Tente novamente.');
       expect(intlLocale()).toBe('pt-BR');
       expect(fmtMoney(123456, 'BRL')).toContain('R$');
     } finally { await setLocale('de', { remember: false }); }
   });
 
-  it('picks the first supported language of a list, German when none matches', () => {
-    expect(pickLocale(['en-US', 'de'])).toBe('en');
+  it('uses pt-BR as the product default regardless of browser language', () => {
+    expect(pickLocale(['en-US', 'de'])).toBe('pt');
     expect(pickLocale(['pt-BR', 'en'])).toBe('pt');
-    expect(pickLocale(['fr-FR', 'de-AT'])).toBe('de');
-    expect(pickLocale(['fr', 'es'])).toBe('de');
-    expect(pickLocale(undefined)).toBe('de');
+    expect(pickLocale(['fr-FR', 'de-AT'])).toBe('pt');
+    expect(pickLocale(['fr', 'es'])).toBe('pt');
+    expect(pickLocale(undefined)).toBe('pt');
   });
 });
 
@@ -140,24 +146,24 @@ describe('the language preference on the server', () => {
   });
   afterAll(() => t.close());
 
-  it('reads Accept-Language with weights for the login page', async () => {
-    expect(serverPick('en-US,en;q=0.9,de;q=0.8')).toBe('en');
+  it('defaults anonymous sessions to pt-BR regardless of Accept-Language', async () => {
+    expect(serverPick('en-US,en;q=0.9,de;q=0.8')).toBe('pt');
     expect(serverPick('pt-BR,pt;q=0.9,en;q=0.8')).toBe('pt');
-    expect(serverPick('de-CH;q=0.5, en;q=0.8')).toBe('en');
-    expect(serverPick('fr-FR,fr;q=0.9')).toBe('de');
-    expect(serverPick('en;q=0, de')).toBe('de');
-    expect(serverPick(undefined)).toBe('de');
+    expect(serverPick('de-CH;q=0.5, en;q=0.8')).toBe('pt');
+    expect(serverPick('fr-FR,fr;q=0.9')).toBe('pt');
+    expect(serverPick('en;q=0, de')).toBe('pt');
+    expect(serverPick(undefined)).toBe('pt');
     const r = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'en-GB,en;q=0.9' } })).json();
-    expect(r).toEqual({ lang: 'en', locales: ['de', 'en', 'pt'] });
+    expect(r).toEqual({ lang: 'pt', locales: ['de', 'en', 'pt'] });
     const pt = await (await t.api.raw('/api/language', { headers: { 'accept-language': 'pt-BR,pt;q=0.9' } })).json();
     expect(pt).toEqual({ lang: 'pt', locales: ['de', 'en', 'pt'] });
     const de = await (await t.api.raw('/api/language')).json();
-    expect(de.lang).toBe('de');
+    expect(de.lang).toBe('pt');
   });
 
   it('keeps each person’s choice on the user and hands it to the app with /api/me', async () => {
     expect((await t.api.get('/api/me')).data.user.lang).toBeNull();
-    expect((await t.api.get('/api/me/language', { 'accept-language': 'en' })).data).toMatchObject({ lang: null, auto: 'en' });
+    expect((await t.api.get('/api/me/language', { 'accept-language': 'en' })).data).toMatchObject({ lang: null, auto: 'pt' });
     expect((await t.api.put('/api/me/language', { lang: 'pt' })).data).toEqual({ lang: 'pt' });
     const me = (await t.api.get('/api/me')).data.user;
     expect(me.lang).toBe('pt');

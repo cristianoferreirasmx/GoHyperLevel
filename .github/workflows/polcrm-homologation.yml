@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/zero-cost-cloudflare-path
+      - feat/polcrm-ptbr-defaults
   pull_request:
     branches:
       - main
@@ -62,3 +63,14 @@ jobs:
 
       - name: Translation audit
         run: npm run i18n:check
+      - name: Report remaining pt-BR translation gaps
+        if: always()
+        run: npm run i18n:check -- --todo pt | tee pt-br-i18n-todo.txt
+
+      - name: Upload pt-BR translation backlog
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pt-br-translation-backlog
+          path: pt-br-i18n-todo.txt
+          if-no-files-found: error

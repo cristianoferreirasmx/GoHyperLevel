@@ -2,24 +2,13 @@ import { use, useSyncExternalStore } from 'react';
 import { CATALOGS, LOCALES, SOURCE_LOCALE, type Catalog, type Locale, type Namespace, type PluralForms } from './registry';
 
 /**
- * The language layer of the app – no library, about 1.5 KB gzip in the first download (docs/translating.md):
- *
- *   const t = useT('contacts');                  // in a component: re-renders on a language switch
- *   t('Neuer Kontakt')                           // German text = message id; English from en/contacts.ts (or en/core.ts)
- *   t('{n} ausgewählt', { n: 3 })                // placeholders
- *   t.plural(n, { one: '{n} Kontakt', other: '{n} Kontakte' })
- *   const t = tr('contacts');                    // outside components (helpers, event handlers): the language at call time
- *
- * A namespace's catalog is loaded before the first component that uses it renders (useT suspends inside the page's
- * Suspense boundary); a switch loads every namespace in use first and then re-renders, so nothing flashes in two languages.
- * A catalog that fails to load leaves the texts German.
+ * Language layer. POLCRM IA defaults to Brazilian Portuguese. Where a pt-BR entry is not ready yet,
+ * the complete English catalog is used instead of exposing German source strings.
  */
-
 export type { Locale, Namespace } from './registry';
 export type Vars = Record<string, string | number>;
 export interface TFn {
   (text: string, vars?: Vars): string;
-  /** `forms.other` is the message id; the catalog may give one string or plural forms of its own. `{n}` is set. */
   plural(n: number, forms: PluralForms, vars?: Vars): string;
   readonly locale: Locale;
 }
@@ -32,12 +21,9 @@ export const localeNames = () => (Object.keys(LOCALES) as Locale[]).map((id) => 
 let current: Locale = SOURCE_LOCALE;
 const catalogs = new Map<string, Catalog>();
 const pending = new Map<string, Promise<void>>();
-/** A load React's use() reads synchronously once it is done (React looks at `status`). */
 type Tracked = Promise<void> & { status?: 'fulfilled'; value?: undefined };
 const DONE: Tracked = Object.assign(Promise.resolve(), { status: 'fulfilled' as const, value: undefined });
-/** The last load of each catalog: useT hands use() the same promise on every render, so a render React replays after waiting matches the first. */
 const loads = new Map<string, Tracked>();
-/** A catalog that failed to load: the texts stay German, the next switch tries again. */
 const FAILED: Catalog = Object.freeze({});
 const used = new Set<Namespace>(['core', 'errors']);
 const listeners = new Set<() => void>();
@@ -51,11 +37,17 @@ function load(l: Locale, ns: Namespace): Promise<void> {
   let p = pending.get(k);
   if (!p) {
     const loader = (CATALOGS as Partial<Record<Locale, Partial<Record<Namespace, () => Promise<{ default: Catalog }>>>>>)[l]?.[ns];
-    const done = (c: Catalog) => {
-      catalogs.set(k, c);
-      Object.assign(tracked, { status: 'fulfilled', value: undefined });
-    };
-    const tracked: Tracked = (loader ? loader().then((m) => m.default) : Promise.resolve({} as Catalog)).then(done, () => done(FAILED));
+    const source = loader ? loader().then((m) => m.default) : Promise.resolve({} as Catalog);
+    // pt-BR uses the complete English catalog as an interim fallback, never German source text.
+    const tracked: Tracked = source
+      .then((catalog) => (l === 'pt' ? load('en', ns).then(() => catalog) : catalog))
+      .then((catalog) => {
+        catalogs.set(k, catalog);
+        Object.assign(tracked, { status: 'fulfilled', value: undefined });
+      }, () => {
+        catalogs.set(k, FAILED);
+        Object.assign(tracked, { status: 'fulfilled', value: undefined });
+      });
     p = tracked;
     p.finally(() => pending.delete(k));
     pending.set(k, p);
@@ -64,7 +56,6 @@ function load(l: Locale, ns: Namespace): Promise<void> {
   return p;
 }
 
-/** Loads the catalogs of a language (default: every namespace in use) – before the first screen, or ahead of a switch. */
 export function preloadLocale(l: Locale, namespaces: Iterable<Namespace> = used): Promise<void> {
   const list = [...namespaces];
   for (const ns of list) if (catalogs.get(slot(l, ns)) === FAILED) catalogs.delete(slot(l, ns));
@@ -73,13 +64,8 @@ export function preloadLocale(l: Locale, namespaces: Iterable<Namespace> = used)
 
 export const getLocale = () => current;
 const subscribe = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
-/** The active language; the component re-renders when it changes. */
 export const useLocale = () => useSyncExternalStore(subscribe, getLocale, getLocale);
 
-/**
- * Switches the language: loads what the screen needs (every namespace in use, plus `also` – e.g. the shell before the first
- * screen), then re-renders everything at once. `remember` keeps the choice on this device.
- */
 export async function setLocale(l: Locale, { remember = true, also = [] }: { remember?: boolean; also?: Namespace[] } = {}): Promise<void> {
   if (!isLocale(l)) return;
   await preloadLocale(l, [...used, ...also]);
@@ -96,7 +82,6 @@ export async function setLocale(l: Locale, { remember = true, also = [] }: { rem
   listeners.forEach((fn) => fn());
 }
 
-/** The language chosen on this device before (login screen, profile), if any. */
 export function storedLocale(): Locale | null {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
@@ -106,29 +91,28 @@ export function storedLocale(): Locale | null {
   }
 }
 
-/** First supported language in a list like navigator.languages / Accept-Language order; German when none matches. */
-export function pickLocale(tags: readonly string[] | undefined): Locale {
-  for (const tag of tags ?? []) {
-    const base = String(tag).trim().toLowerCase().split(/[-_]/)[0];
-    if (isLocale(base)) return base;
-  }
-  return SOURCE_LOCALE;
+/** POLCRM IA is Brazil-first: new sessions default to pt-BR regardless of browser language.
+ * Users can explicitly choose English or German in their account settings. */
+export function pickLocale(_tags: readonly string[] | undefined): Locale {
+  return 'pt';
 }
 const browserTags = (): readonly string[] => (typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]);
-/** What this browser asks for (the same list it sends as Accept-Language). */
 export const browserLocale = () => pickLocale(browserTags());
 
-// --- lookup -----------------------------------------------------------------------------------------------------
 function lookup(l: Locale, ns: Namespace, text: string): string | PluralForms | undefined {
   if (l === SOURCE_LOCALE) return undefined;
   for (const n of [ns, 'core'] as Namespace[]) {
-    const c = catalogs.get(slot(l, n));
-    if (c && has(c, text)) return c[text];
+    const own = catalogs.get(slot(l, n));
+    if (own && has(own, text)) return own[text];
+    // A missing Portuguese entry falls back to the English translation, not the German source string.
+    if (l === 'pt') {
+      const english = catalogs.get(slot('en', n));
+      if (english && has(english, text)) return english[text];
+    }
   }
   return undefined;
 }
 
-/** `{name}` → vars.name; placeholders without a value (and `{{merge.tags}}`) stay as they are. */
 export function interpolate(s: string, vars?: Vars): string {
   if (!vars) return s;
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (has(vars, k) ? String(vars[k]) : m));
@@ -163,16 +147,13 @@ function translator(l: Locale, ns: Namespace): TFn {
   return fn;
 }
 
-/** In a component: the namespace's translator for the active language (waits for its catalog inside the Suspense boundary). */
 export function useT(ns: Namespace): TFn {
   const l = useLocale();
   used.add(ns);
-  // use() on every render – a conditional use() made React warn about a changed hook order when it replayed a render that had waited for the catalog
   use(ready(l, ns) ? (loads.get(slot(l, ns)) ?? DONE) : load(l, ns));
   return translator(l, ns);
 }
 
-/** Outside components (helpers, event handlers, toasts): translates with the language active at call time. */
 export function tr(ns: Namespace): TFn {
   used.add(ns);
   const t = ((text: string, vars?: Vars) => translate(current, ns, text, vars)) as TFn;
@@ -181,8 +162,6 @@ export function tr(ns: Namespace): TFn {
   return t;
 }
 
-// --- server messages ----------------------------------------------------------------------------------------------
-/** The server answers in German; the most common generic messages have a translation (en/errors.ts), the rest stays German. */
 const ERROR_PATTERNS: [RegExp, string][] = [
   [/^Interner Fehler \(Request-ID ([\w-]+)\)$/, 'Interner Fehler (Request-ID {id})'],
   [/^Fehler (\d{3})$/, 'Fehler {id}'],
@@ -195,29 +174,23 @@ export function serverText(message: string): string {
     const m = re.exec(message);
     if (m) return translate(current, 'errors', key, { id: m[1] });
   }
+  // Do not leak untranslated German server errors into the Brazilian Portuguese UI.
+  if (current === 'pt') return 'Ocorreu um erro. Tente novamente.';
   return message;
 }
 
-// --- formatting ---------------------------------------------------------------------------------------------------
-/**
- * The Intl locale for numbers, dates and money: German stays de-DE (as before); another language takes the regional
- * variant the browser asks for (en-US, en-AU …) or its default (en-GB).
- */
 export function intlLocale(l: Locale = current): string {
   if (l === SOURCE_LOCALE) return LOCALES[l].intl;
   const own = browserTags().find((tag) => tag.toLowerCase().startsWith(`${l}-`));
   return own ?? LOCALES[l].intl;
 }
 export const fmtNumber = (n: number, opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(intlLocale(), opts).format(n || 0);
-/** Cents → "1.234,50 €" / "€1,234.50". */
 export const fmtMoney = (cents: number, currency = current === 'pt' ? 'BRL' : 'EUR', opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: currency || (current === 'pt' ? 'BRL' : 'EUR'), ...opts }).format((cents || 0) / 100);
 export const fmtDate = (v: string | number | Date, opts?: Intl.DateTimeFormatOptions) => new Date(v).toLocaleDateString(intlLocale(), opts);
 export const fmtDateTime = (v: string | number | Date, opts?: Intl.DateTimeFormatOptions) => new Date(v).toLocaleString(intlLocale(), opts);
 export const fmtTime = (v: string | number | Date, opts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }) => new Date(v).toLocaleTimeString(intlLocale(), opts);
 
-// --- start ------------------------------------------------------------------------------------------------------
-/** First guess before anything is loaded: this device's earlier choice, else the browser's languages. */
+/** POLCRM IA starts in Brazilian Portuguese unless the user has explicitly selected another language. */
 export function initialLocale(): Locale {
-  // POLCRM IA is localized for Brazil: use pt-BR on first visit unless the user has already chosen a language.
-  return storedLocale() ?? 'pt';
+  return storedLocale() ?? browserLocale();
 }

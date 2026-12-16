@@ -1,6 +1,6 @@
 # Translating HyperLevel
 
-> **Português do Brasil (pt-BR):** a estrutura de idioma está registrada. Os catálogos traduzidos cobrem `core`, `login`, `shell`, `dashboard`, `contacts`, `deals`, `inbox` e `calendar`. As demais áreas, mensagens do servidor e páginas públicas ainda precisam de tradução e revisão. Rode `npm run i18n:check -- --todo` para acompanhar o trabalho pendente. Não anuncie a localização pt-BR como completa antes de todos os namespaces, mensagens do servidor e páginas públicas passarem pela revisão.
+> **Português do Brasil (pt-BR) — POLCRM IA:** o idioma padrão é `pt-BR`. Catálogos próprios cobrem `core`, `login`, `shell`, `dashboard`, `contacts`, `deals`, `inbox`, `calendar` e `settings`. Para namespaces sem catálogo pt-BR, o runtime carrega o catálogo inglês completo como fallback, evitando expor as mensagens-fonte em alemão. Esse fallback é provisório: as áreas ainda precisam de tradução e revisão profissional para pt-BR. Mensagens do servidor não mapeadas exibem um aviso genérico em português. Rode `npm run i18n:check -- --todo` para acompanhar o trabalho pendente. Não anuncie a localização pt-BR como completa antes de todos os namespaces, mensagens do servidor, catálogos, páginas públicas e conteúdo dinâmico passarem pela revisão.
 
 HyperLevel's interface is written in German and ships an English translation of the areas people use most (phase 1 of
 the English UI) and of automations, marketing, the builders, projects, reports, the helpdesk, the social planner, the
@@ -46,16 +46,7 @@ language. The [roadmap](roadmap.md) lists what comes next.
 of record pages, the opened/clicked note of e-mails, the *Konto anlegen ↗* links next to provider key fields, and the
 uploads browser, image picker and Markdown editor of the blog and course editors.
 
-**Still German** (they fall back cleanly – a missing translation shows the German text, never a raw key): every other
-page – among them the community, calls and the phone system, accounting, inventory, HR, the AI and video studios,
-SaaS/agency and the integrations pages –, the panels other areas render inside the translated pages (e.g. mailbox
-and channel settings, the legal panels of an invoice), the guided tours themselves (the tour bubble, the *?* help menu, the handover status and the steps of the module tours),
-server-rendered public pages (booking pages, forms, funnels, invoice, portal and course member pages), e-mails the
-server sends, and the server's messages to other clients (API keys, MCP, scripts). Texts that come from the server as
-data stay German as well: the line "Anna hat zugewiesen …" in the inbox timeline, the undo journal's labels, the
-names and descriptions in the workflow trigger/action catalogue, the starter templates of the email, form and site
-galleries, and default names and starter content the server stores with new records (a new course's first module
-and lesson, a report widget's title).
+**Not yet fully translated or reviewed:** pages and components without Portuguese catalogs use the English catalog as a temporary fallback when their text is routed through the translation system. This includes areas such as community, calls and telephony, accounting, inventory, HR, AI and video studios, SaaS/agency and integrations. Text rendered directly from untranslated source strings, server-generated dynamic content, guided-tour copy, public server-rendered pages, outgoing e-mails, and messages returned to API/MCP clients may still appear in German. Examples include assignment text in the inbox timeline, undo-journal labels, workflow trigger/action names and descriptions, gallery starter templates, and default content stored with newly created records. These paths require separate localization and functional review before pt-BR can be considered complete.
 
 ## Choosing the language
 

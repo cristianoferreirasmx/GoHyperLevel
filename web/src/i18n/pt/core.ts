@@ -46,7 +46,6 @@ export default {
   'Dieser Bereich konnte nicht geladen werden – vielleicht gibt es gerade eine neue Version.': 'Não foi possível carregar esta área. Talvez exista uma nova versão.',
   'Sprache: {name}': 'Idioma: {name}',
   Sprache: 'Idioma',
-  'Gilt für dich auf allen Geräten. Bereiche, die noch nicht übersetzt sind, bleiben vorerst Deutsch.': 'Essa configuração vale para todos os seus dispositivos. As áreas ainda não traduzidas permanecerão em alemão por enquanto.',
   Speichern: 'Salvar',
   Gespeichert: 'Salvo',
   Abbrechen: 'Cancelar',

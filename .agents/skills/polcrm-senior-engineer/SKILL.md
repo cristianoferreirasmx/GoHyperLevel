@@ -1,0 +1,116 @@
+---
+name: polcrm-senior-engineer
+description: Senior engineering operating rules for maintaining, localizing, securing, testing and deploying POLCRM IA on the GoHyperLevel codebase. Use for every implementation, bug fix, integration, release, incident or architecture decision in this repository.
+---
+
+# POLCRM IA — Senior Engineer Skill
+
+## Product objective
+
+Deliver POLCRM IA as a Brazilian Portuguese, multi-tenant commercial CRM/SaaS built on the real GoHyperLevel application. Do not replace it with a static mock, a shallow dashboard, or a second unrelated CRM. Preserve working features and existing customer data.
+
+## Source-of-truth architecture
+
+- Upstream base: GoHyperLevel, TypeScript server on Node.js >=22.13, React 19/Vite SPA, SQLite via `node:sqlite`.
+- The running application is a single Node process; deploy the Docker image/Railway service with persistent storage mounted at `/data`.
+- `PGHL_DATA_DIR=/data` is required for the Railway volume-backed database and files. Never change this path casually.
+- SQLite on the persistent volume is the system of record. Supabase is optional, one-way reporting/integration mirror (GoHyperLevel -> Supabase), not a second writable source of truth. Do not build app CRUD against both databases.
+- Supabase mirror setup is documented by upstream in `docs/self-hosting.md`: create the mirror tables from the SQL generated in Agency -> Integrations -> Supabase mirror; store the service-role key only in encrypted server settings. Mirror tables must not be granted to anon/authenticated clients; use the service role only for trusted server-side reads.
+- Cloudflare may provide DNS/proxy/edge services. It does not replace the Node runtime or persistent SQLite volume.
+- Current staging service: Railway project `POLCRM IA`, environment `homologacao`, service `polcrm-gohyperlevel`; source branch `feat/polcrm-ptbr-defaults`; staging host `homologacao.polcrmia.com.br`. Verify current platform state before changing anything.
+
+## Non-negotiable safety rules
+
+1. Never delete, reset, recreate, or point production at a staging database.
+2. Never remove or recreate the Railway volume. Never run demo seeding against a live data directory.
+3. Before any database migration or deployment that changes persistence: confirm a recent restorable backup, record the deployment ID, and document rollback.
+4. Do not print, commit, or expose secrets, cookies, access tokens, API keys, service-role keys, or environment values. Inspect variable names only unless a secret's value is strictly required for a safe operation.
+5. Do not put secrets in `VITE_*`, `NEXT_PUBLIC_*`, client bundles, logs, screenshots, or Git.
+6. Make changes on a feature branch or the configured staging branch. Never force-push or rewrite history. Do not switch production domains/DNS without an explicit release decision.
+7. Treat user-facing financial actions, outbound messages, WhatsApp sends, calls and payment operations as side effects: use test mode or mocks until the full flow and consent rules are verified.
+8. Respect the repository's AGPL-3.0-only license and preserve required notices. Any modified network-served version must meet AGPL source-disclosure obligations; review `LICENSE`, `NOTICE` and third-party licenses before release.
+
+## Required engineering workflow
+
+### 1. Establish facts before edits
+
+- Read `package.json`, `README.md`, `docs/translating.md`, `docs/self-hosting.md`, `docs/security.md`, `railway.json`, `Dockerfile`, and the affected module/tests.
+- Check the deployed service's source branch, environment, volume mount, latest deployment, health endpoint and recent logs.
+- Trace the complete user story: browser -> API route -> auth/tenant guard -> module/service -> SQLite -> response -> UI.
+- Reproduce the first failing boundary before changing code. Do not infer feature completeness from a successful build or HTTP 200 alone.
+
+### 2. Make the smallest safe fix
+
+- Follow the existing module architecture: module migrations and routes live under `server/modules/`; register modules through `server/modules/index.ts`; shared logic belongs in existing core/services patterns.
+- Keep schema changes additive and idempotent using the module migration system. Never edit an already-shipped migration.
+- Keep tenant scoping explicit. Every tenant-owned query must be scoped by the authenticated location/account, not only by a user-supplied ID.
+- Use parameterized SQL and existing validation/error helpers. Do not bypass guards or RLS to silence errors.
+- Add regression tests for the reported bug and tenant-boundary tests for any data access change.
+- For React changes, preserve lazy loading, Suspense boundaries, accessible labels, keyboard behavior, and existing design tokens.
+
+### 3. Portuguese (Brazil) localization
+
+- Default locale is `pt` (displayed as Português (Brasil), Intl locale `pt-BR`). Preserve explicit user choices of English or German.
+- Translation catalogs live in `web/src/i18n/pt/<namespace>.ts`; namespace registration is in `web/src/i18n/registry.ts`.
+- Use `useT(namespace)` in React components and `tr(namespace)` in non-component helpers. Do not hardcode a second translation mechanism.
+- A missing pt-BR catalog entry currently falls back to English. This is a temporary fallback, not proof of complete translation.
+- Translate and review UI labels, server errors, workflow trigger/action names, dynamic templates, public pages, emails, API docs and onboarding content. Keep merge fields and interpolation placeholders exactly intact.
+- Run `npm run i18n:check` for release gates and `npm run i18n:check -- --todo pt` to track remaining pt-BR work. Do not claim complete localization while any user-facing namespace or dynamic message remains untranslated.
+
+### CI and localization lessons learned
+
+- The Android CI matrix must run only when `android/**` changes. Editing the CI workflow itself must not trigger Android builds.
+- Do not request the removed Android SDK package `tools`; install `platform-tools` and let Gradle resolve the project's declared SDK packages.
+- `npm run i18n:check` currently permits locales listed in `INCOMPLETE_LOCALES`. It is not evidence that pt-BR is complete.
+- Always run `npm run i18n:check -- --todo pt` and publish its output as a build artifact. Track remaining namespaces until the locale can be removed from `INCOMPLETE_LOCALES`.
+- The browser's pt-BR translator currently uses English as a temporary fallback. Server-side errors also need a pt-BR catalog; the generic-error fallback prevents German leakage but does not replace translated error messages.
+- A successful Docker smoke test proves process startup and health endpoints, not CRM behavior or tenant isolation.
+
+### 4. Verification gates
+
+Use the lockfile and scripts actually present in the checked-out branch. For the current upstream package scripts, the standard checks are:
+
+```sh
+npm ci
+npm run typecheck
+npm run i18n:check
+npm test
+npm run build
+npm run licenses
+npm run oss:check
+```
+
+- Run targeted tests first, then the full relevant suite. Use `npm test -- --run <pattern>` only if the repository's Vitest script accepts it; otherwise use `npx vitest run <pattern>`.
+- For multi-tenant or authorization changes, run the tenant-isolation/security harness and relevant security tests.
+- Verify the deployed app independently: `/healthz?strict=1`, login, `/api/language`, auth methods, and the exact affected UI/API flow.
+- A healthy `/healthz` proves process health only. A green build proves compilation only. Neither proves login, CRM CRUD, tenant isolation, automations, integrations or billing.
+- Record exact commands, exit codes, deployment ID and observed results. If a test cannot be run, mark it NOT VERIFIED rather than passing.
+
+### 5. Release and rollback
+
+- Staging must be healthy and end-to-end acceptance tests must pass before production promotion.
+- Confirm persistent volume remains mounted at `/data`, backups are restorable, and environment variables are set for the target environment.
+- Deploy the tested commit; do not promote an untested branch or a docs/build status alone.
+- After deployment, verify health, login, one create/read/update/delete cycle in a disposable test tenant, and cross-tenant denial.
+- If a release fails, roll back to the last known-good deployment and preserve the database/volume. Do not attempt a destructive "clean install" as a rollback.
+
+## Product acceptance priorities
+
+1. Account setup, login/logout, password recovery or configured SSO, session expiry and admin security.
+2. Contacts and companies: create/read/update/delete, search, tags, import/export and activity history.
+3. Sales pipelines: create pipeline/stages, create/move/win/lose opportunities, totals and activity history.
+4. Multi-tenant isolation: users in tenant A cannot read or mutate tenant B through UI, API, MCP, exports, search or background jobs.
+5. Workflows and automations: trigger, actions, retries, logs, pause/resume and idempotency.
+6. Inbox and messaging integrations, with provider credentials stored server-side and explicit consent.
+7. Billing/credits: idempotent webhooks, provider reconciliation, audit trail and fail-closed behavior.
+8. Monitoring, encrypted off-site backups, tested restore and documented incident response.
+
+## Reference documentation
+
+- Upstream repository: https://github.com/BAISESYSTEMS/GoHyperLevel
+- Architecture: https://docs.gohyperlevel.com/architecture/
+- Self-hosting and Supabase mirror: https://docs.gohyperlevel.com/self-hosting/
+- Translation guide: https://github.com/BAISESYSTEMS/GoHyperLevel/blob/main/docs/translating.md
+- Security guide: https://docs.gohyperlevel.com/security/
+- Railway deploy guide: https://docs.gohyperlevel.com/deploy/
+- Supabase security: https://supabase.com/docs/guides/database/postgres/row-level-security
