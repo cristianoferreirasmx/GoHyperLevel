@@ -557,6 +557,9 @@ describe('SaaS mode', () => {
     const loc = t.app.db.get('SELECT id, timezone FROM locations WHERE name = ?', 'Gratis GmbH')!;
     expect(loc.timezone).toBe('America/Sao_Paulo');
     expect(t.app.db.get('SELECT * FROM saas_subscriptions WHERE location_id = ?', loc.id)).toMatchObject({ billing: 'manual', status: 'active', plan_id: free.id });
+    const duplicate = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Outra empresa', email: 'gratis@x.de' }).toString(), redirect: 'manual' });
+    expect(duplicate.status).toBe(409);
+    expect(t.app.db.get('SELECT COUNT(*) AS n FROM locations WHERE email = ?', 'gratis@x.de')?.n).toBe(1);
     // Honeypot: looks fine, does nothing.
     await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: free.id, company: 'Bot', email: 'bot@x.de', website: 'spam' }).toString() });
     expect(t.app.db.get('SELECT id FROM locations WHERE name = ?', 'Bot')).toBeUndefined();
