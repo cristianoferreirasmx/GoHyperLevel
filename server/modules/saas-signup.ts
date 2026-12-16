@@ -352,7 +352,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
         db.insert('saas_signups', row);
         return row;
       });
-      if (!signup) return fail('Já existe um cadastro ou uma conta vinculada a este e-mail. Entre na plataforma ou aguarde a conclusão do cadastro em andamento.', 409);
+      if (!signup) return message('Solicitação recebida', 'Se o endereço informado puder receber um novo cadastro, enviaremos as instruções por e-mail. Caso já tenha uma conta, acesse o login.', { action: ['/app', 'Ir para o login'] });
       ctx.setCookie(SIGNUP_COOKIE, browser, { maxAge: 24 * 3600 });
 
       if (free) {
