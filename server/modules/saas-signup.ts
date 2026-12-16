@@ -340,14 +340,19 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return fail('Informe um endereço de e-mail válido.');
       if (s.terms_url && !values.terms) return fail('É necessário aceitar os termos de uso.');
       if (throttled(db, app.config.secret, `signup-email:${email}`, 5, 24 * 60 * 60_000)) return fail('Não foi possível concluir o cadastro. Confira os dados ou tente novamente mais tarde.', 429);
-      if (db.get('SELECT id FROM users WHERE email = ?', email)) return fail('Já existe uma conta com este e-mail. Entre na plataforma ou utilize outro endereço.');
       const free = isFree(plan);
       if (free && throttled(db, app.config.secret, `free:${ctx.ip}`, 3)) return fail('Muitas contas criadas a partir desta conexão. Tente novamente mais tarde.', 429);
       if (!free && !stripeKeyOf(app)) return fail('O pagamento online ainda não está configurado. Entre em contato com nosso suporte.', 503);
 
       const browser = token(24);
-      const signup = { id: id(), plan_id: plan.id, interval, company, name: values.name, email, phone: values.phone.slice(0, 40), browser_hash: sha256(browser), status: 'pending', ip: ctx.ip, created_at: now() };
-      db.insert('saas_signups', signup);
+      const signup = db.tx(() => {
+        if (db.get('SELECT id FROM users WHERE email = ?', email)) return null;
+        if (db.get(`SELECT id FROM saas_signups WHERE email = ? AND status IN ('pending', 'provisioning', 'done')`, email)) return null;
+        const row = { id: id(), plan_id: plan.id, interval, company, name: values.name, email, phone: values.phone.slice(0, 40), browser_hash: sha256(browser), status: 'pending', ip: ctx.ip, created_at: now() };
+        db.insert('saas_signups', row);
+        return row;
+      });
+      if (!signup) return fail('Já existe um cadastro ou uma conta vinculada a este e-mail. Entre na plataforma ou aguarde a conclusão do cadastro em andamento.', 409);
       ctx.setCookie(SIGNUP_COOKIE, browser, { maxAge: 24 * 3600 });
 
       if (free) {
