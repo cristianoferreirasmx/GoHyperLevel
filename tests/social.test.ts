@@ -71,6 +71,10 @@ describe('social planner (Postiz)', () => {
     const migrated = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
     expect(JSON.parse(migrated.value).api_key).toMatch(/^v[12]:/);
     expect(JSON.parse(migrated.value).api_key).not.toBe('good-key');
+    await t.api.patch('/api/agency/social', { url: 'https://postiz-updated.test' });
+    const afterUrlEdit = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
+    expect(JSON.parse(afterUrlEdit.value).api_key).toMatch(/^v[12]:/);
+    expect(JSON.parse(afterUrlEdit.value).api_key).not.toBe('good-key');
     expect(ag.channels).toHaveLength(4);
   });
 
