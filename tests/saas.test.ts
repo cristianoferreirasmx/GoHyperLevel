@@ -270,9 +270,14 @@ describe('SaaS mode', () => {
     const sessionId = [...store.sessions.keys()].pop()!;
 
     // Already used e-mail → friendly error, no checkout.
+    const checkoutCountBeforeDuplicate = calls.filter((c) => c.path === '/v1/checkout/sessions' && c.method === 'POST').length;
     const dupe = await t.api.raw('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ plan: starter.id, interval: 'month', company: 'X', email: 'chef@example.com' }).toString() });
-    expect(dupe.status).toBe(400);
+    // Anti-enumeration: an existing e-mail receives the same generic response as an unknown one,
+    // but must never create a checkout or a second tenant.
+    expect(dupe.status).toBe(200);
     expect(await dupe.text()).toContain('Solicitação recebida');
+    expect(calls.filter((c) => c.path === '/v1/checkout/sessions' && c.method === 'POST')).toHaveLength(checkoutCountBeforeDuplicate);
+    expect(t.app.db.get('SELECT COUNT(*) AS n FROM locations WHERE email = ?', 'chef@example.com')?.n).toBe(0);
 
     // Stripe confirms by webhook.
     const { session } = completeCheckout(sessionId);
