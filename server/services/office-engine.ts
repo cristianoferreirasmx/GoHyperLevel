@@ -55,7 +55,23 @@ interface RunResult {
 /** Runs the program with `args` in `cwd`. Rejects on timeout or too much output; a non-zero exit is returned, not thrown. */
 function runProgram(file: string, args: string[], cwd: string, timeoutMs: number): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, {
+    // Windows cannot execute a POSIX shebang file directly. The test harness uses tiny Node
+    // scripts as fake engine binaries; run only that explicit Node shebang through Node itself.
+    // Real native Office binaries continue to be spawned directly, with shell:false.
+    let executable = file;
+    let executableArgs = args;
+    if (process.platform === 'win32') {
+      try {
+        const prefix = readFileSync(file).subarray(0, 32).toString('utf8');
+        if (prefix.startsWith('#!/usr/bin/env node')) {
+          executable = process.execPath;
+          executableArgs = [file, ...args];
+        }
+      } catch {
+        // Keep the original executable path; the normal spawn error is reported below.
+      }
+    }
+    const child = spawn(executable, executableArgs, {
       cwd,
       shell: false,
       windowsHide: true,

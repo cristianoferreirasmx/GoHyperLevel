@@ -1,0 +1,64 @@
+name: POLCRM IA homologation
+
+on:
+  push:
+    branches:
+      - feat/zero-cost-cloudflare-path
+  pull_request:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: polcrm-homologation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality gates (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository with Git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Full test suite
+        run: npm run test -- --reporter=dot
+
+      - name: Production build
+        run: npm run build
+
+      - name: License audit
+        run: npm run licenses
+
+      - name: Open-source export audit
+        run: npm run oss:check
+
+      - name: Translation audit
+        run: npm run i18n:check

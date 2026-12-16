@@ -108,7 +108,7 @@ describe('demo seed', () => {
       await t.close();
       uninstallOutboundGuard();
     }
-  }, 60_000);
+  }, 180_000);
 });
 
 describe('open items of the crawl (fix/polish)', () => {

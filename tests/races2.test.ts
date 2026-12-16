@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { startTestApp } from './helpers.js';
+import { pinClock, startTestApp, unpinClock } from './helpers.js';
 
 /**
  * More concurrency, idempotency and retry regressions (continues tests/races.test.ts): the same thing twice or at the same
@@ -226,6 +226,8 @@ describe('birthday and date workflows catch up on days the server was off (up to
   });
 
   it('Geburtstag (contact.birthday): a missed day is sent late; older days, a new or a paused workflow are not', async () => {
+    pinClock('2026-10-30T10:00:00.000Z');
+    try {
     const scan = async (iso: string) => {
       t.app.services.wfxNow = () => Date.parse(iso);
       await t.app.services.wfxRunScans();
@@ -254,9 +256,14 @@ describe('birthday and date workflows catch up on days the server was off (up to
     t.app.db.run('UPDATE workflows SET updated_at = ? WHERE id = ?', '2026-11-14T12:00:00.000Z', wf.id);
     await scan('2026-11-14T13:00:00Z');
     expect(runs(wf.id).some((r) => r.contact === c13.id)).toBe(false);
+    } finally {
+      unpinClock();
+    }
   });
 
   it('Datum erreicht (date.reached): the same rule', async () => {
+    pinClock('2026-11-30T10:00:00.000Z');
+    try {
     const { runDateTriggers } = await import('../server/modules/date-triggers.js');
     const c = await contact('datum-2dez@kunde.example', { date_of_birth: '1988-12-02' });
     const wf = await flow({ type: 'date.reached', config: { field: 'date_of_birth', time: '09:00', yearly: true } });
@@ -269,6 +276,9 @@ describe('birthday and date workflows catch up on days the server was off (up to
     // next year it comes on the day again
     await runDateTriggers(t.app, new Date('2027-12-02T08:30:00Z'));
     expect(runs(wf.id)).toEqual([{ contact: c.id, late: 1 }, { contact: c.id, late: undefined }]);
+    } finally {
+      unpinClock();
+    }
   });
 });
 
