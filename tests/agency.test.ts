@@ -62,7 +62,7 @@ describe('helpers', () => {
 
 describe('white-label branding', () => {
   it('is public to read and admin-only to change', async () => {
-    expect((await t.api.get('/api/branding')).data.name).toBe('HyperLevel');
+    expect((await t.api.get('/api/branding')).data.name).toBe('POLCRM IA');
     const r = await t.api.patch('/api/agency/branding', { name: 'Nordlicht Digital', color: '#ff5500', login_title: 'Kundenportal', app_domain: 'https://App.Nordlicht-Digital.example/' });
     expect(r.data).toMatchObject({ name: 'Nordlicht Digital', app_domain: 'app.nordlicht-digital.example' });
     const pub = (await t.api.get('/api/branding')).data;
@@ -74,11 +74,13 @@ describe('white-label branding', () => {
   });
 
   it('shows the new product name where a saved branding still has the old default "GoHigh"', async () => {
-    const row = t.app.db.get('SELECT value FROM agency_settings WHERE key = ?', 'branding');
-    const saved = JSON.parse(row.value);
-    t.app.db.run('UPDATE agency_settings SET value = ? WHERE key = ?', JSON.stringify({ ...saved, name: 'GoHigh' }), 'branding');
-    expect((await t.api.get('/api/branding')).data).toMatchObject({ name: 'HyperLevel', color: '#ff5500' });
-    t.app.db.run('UPDATE agency_settings SET value = ? WHERE key = ?', row.value, 'branding');
+    const row = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'branding');
+    const saved = row ? JSON.parse(row.value) : {};
+    const legacy = JSON.stringify({ ...saved, name: 'GoHigh', color: '#ff5500' });
+    t.app.db.run('INSERT INTO agency_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'branding', legacy);
+    expect((await t.api.get('/api/branding')).data).toMatchObject({ name: 'POLCRM IA', color: '#ff5500' });
+    if (row) t.app.db.run('UPDATE agency_settings SET value = ? WHERE key = ?', row.value, 'branding');
+    else t.app.db.run('DELETE FROM agency_settings WHERE key = ?', 'branding');
   });
 });
 
