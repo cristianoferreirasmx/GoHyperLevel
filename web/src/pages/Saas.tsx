@@ -184,9 +184,11 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
     markup_percent: plan?.markup_percent ?? '',
   }));
   const [busy, setBusy] = useState(false);
-  const currencySymbol = f.currency === 'USD' ? 'US
+  const currencySymbol = f.currency === 'USD' ? 'USD' : f.currency === 'EUR' ? 'EUR' : 'BRL';
+  const save = async () => {
+    setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
