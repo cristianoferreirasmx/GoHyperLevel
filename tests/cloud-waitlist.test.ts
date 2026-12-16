@@ -415,7 +415,7 @@ describe('cloud mode with Stripe', () => {
       for (const id of ['cloud-solo', 'cloud-agency-client']) {
         const r = await b.form('/signup', { plan: id, interval: 'month', company: `${id} GmbH`, name: 'Ida', email: `${id}@example.com` });
         expect(r.status, id).toBe(400);
-        expect(r.text).toContain('Bitte einen Tarif wählen.');
+        expect(r.text).toContain('Selecione um plano válido.');
         expect(r.text).not.toContain(`value="${id}"`);
       }
       expect(checkouts()).toBe(before);
