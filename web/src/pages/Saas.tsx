@@ -263,7 +263,7 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
       <h4>Excedentes (e-mail, SMS e IA)</h4>
       <div className="grid3">
         {USAGE.map(([k, label]) => (
-          <Field key={k} label={`${label} über dem Limit`} hint={f.overage[k] === 'bill' ? `Kunde zahlt ${resale(k)} je Stück` : undefined}>
+          <Field key={k} label={`${label} acima do limite`} hint={f.overage[k] === 'bill' ? `Cliente paga ${resale(k)} por unidade` : undefined}>
             <Select value={f.overage[k]} onChange={(v) => setF({ ...f, overage: { ...f.overage, [k]: v } })} options={[['block', 'bloquear'], ['bill', 'cobrar excedente (Stripe)']]} />
           </Field>
         ))}
