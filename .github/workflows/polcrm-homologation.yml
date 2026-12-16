@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/zero-cost-cloudflare-path
+      - feat/polcrm-ptbr-defaults
   pull_request:
     branches:
       - main
