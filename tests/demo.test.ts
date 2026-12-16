@@ -141,7 +141,7 @@ describe('demo mode (PGHL_DEMO_MODE=1)', () => {
 
   it('seeds fictional data and shows the demo login', async () => {
     const v = (await t.api.get('/api/version')).data;
-    expect(v).toMatchObject({ name: 'HyperLevel', demo: { enabled: true, login: { email: 'demo@example.com', password: 'demo1234' }, reset_hour: 3 } });
+    expect(v).toMatchObject({ name: 'POLCRM IA', demo: { enabled: true, login: { email: 'demo@example.com', password: 'demo1234' }, reset_hour: 3 } });
     expect(v.version).toMatch(/^\d+\.\d+\.\d+/);
     const n = (sql: string) => Number(t.app.db.get(sql)?.n ?? 0);
     // The agency „Nordlicht Digital“ (white-label) and its five clients, each with a believable amount of data.
