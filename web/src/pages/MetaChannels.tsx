@@ -27,11 +27,11 @@ function EmbeddedWhatsAppSignup() {
 
   const complete = async () => {
     const assets = assetsRef.current;
-    if (!codeRef.current || !assets?.waba_id || !assets.phone_number_id || completingRef.current) return;
+    if (!codeRef.current || !assets?.waba_id || completingRef.current) return;
     completingRef.current = true;
     setState('Validando a conta e ativando o WhatsApp…');
     const result = await act(() => api.post('/api/settings/meta/embedded-signup/complete', {
-      code: codeRef.current, waba_id: assets.waba_id, phone_number_id: assets.phone_number_id,
+      code: codeRef.current, waba_id: assets.waba_id, phone_number_id: assets.phone_number_id ?? '',
     }), 'WhatsApp conectado');
     setState(result ? 'WhatsApp conectado.' : 'Não foi possível concluir. Reinicie a conexão pelo botão.');
     completingRef.current = false;
