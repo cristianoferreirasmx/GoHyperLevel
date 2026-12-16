@@ -332,7 +332,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
       const plan = planById(app, values.plan);
       if (!plan || !plan.active || isCloudPlanId(plan.id)) return fail('Selecione um plano válido.');
       const interval: Interval = values.interval === 'year' ? 'year' : 'month';
-      if (!intervalsOf(plan).includes(interval)) return fail(`„${plan.name}“ gibt es nur ${intervalsOf(plan)[0] === 'year' ? 'anual' : 'mensal'}.`);
+      if (!intervalsOf(plan).includes(interval)) return fail(`O plano “${plan.name}” está disponível somente na modalidade ${intervalsOf(plan)[0] === 'year' ? 'anual' : 'mensal'}.`);
       const company = values.company;
       if (!company) return fail('Informe o nome da empresa.');
       if (company.length > 120 || values.name.length > 120) return fail('O nome informado é muito longo.');
@@ -420,7 +420,7 @@ ${opts.error ? `<div class="error" role="alert">${escapeHtml(opts.error)}</div>`
     const invitePage = (t: string, user: any, error = '', status = 200) =>
       page(
         'Definir senha',
-        `<div class="card" style="max-width:480px"><h1 style="font-size:26px">Willkommen${user.name ? `, ${escapeHtml(user.name)}` : ''}!</h1>
+        `<div class="card" style="max-width:480px"><h1 style="font-size:26px">Bem-vindo${user.name ? `, ${escapeHtml(user.name)}` : ''}!</h1>
 <p class="muted">Crie uma senha para <strong>${escapeHtml(user.email)}</strong> para acessar sua conta.</p>
 ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
 <form method="post" action="/invite/${escapeHtml(t)}">
@@ -474,7 +474,7 @@ ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ''}
       if (!s) throw notFound();
       if (s.status !== 'done' || !s.user_id) throw bad('A conta ainda não foi criada.');
       const user = db.get('SELECT * FROM users WHERE id = ?', s.user_id);
-      if (!user) throw bad('Der Login wurde gelöscht');
+      if (!user) throw bad('O acesso desta conta não está disponível.');
       if (user.role === 'admin') throw bad('Administradores da agência não usam links de convite.');
       const url = createInvite(user.id, s.location_id);
       const loc = app.location(s.location_id);
