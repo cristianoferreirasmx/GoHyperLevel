@@ -31,9 +31,7 @@ jobs:
   server-web:
     name: Server & web (Node 22)
     runs-on: ubuntu-latest
-    # The integration suite runs serially in isolated processes because SQLite
-    # state must not leak between files. Give it enough time to finish.
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,12 +40,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build
       - name: Licenses of distributed dependencies
         run: npm run licenses
       - name: No secrets, public IPs or forbidden files
         run: npm run oss:check
+
+  tests:
+    name: Tests (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run isolated Vitest shard
+        run: npm test -- --shard=${{ matrix.shard }}/4
 
   docker:
     name: Docker image builds
@@ -56,8 +71,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      # Use the runner's built-in Docker builder. The container driver pulls
-      # moby/buildkit from Docker Hub and can fail on anonymous registry throttling.
       - uses: docker/setup-buildx-action@v3
         with:
           driver: docker
@@ -72,7 +85,7 @@ jobs:
           docker run -d --name gohigh-ci -p 4700:4700 -e PGHL_BASE_URL=http://localhost:4700 gohigh:ci
           for i in $(seq 1 30); do curl -fsS http://localhost:4700/healthz && break; sleep 1; done
           curl -fsS http://localhost:4700/api/version | tee /dev/stderr | grep -q '"name":"POLCRM IA"'
-          docker exec gohigh-ci grep -E '^Uid:\s+1000\s' /proc/1/status
+          docker exec gohigh-ci grep -E '^Uid:\\s+1000\\s' /proc/1/status
           docker logs gohigh-ci
           docker rm -f gohigh-ci
 
