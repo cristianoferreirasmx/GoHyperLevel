@@ -130,3 +130,11 @@ npm run oss:check
 - Keep one agency-level Postiz URL/API key; never ask each customer for a Postiz API key. Encrypt the API key at rest with `sealSecret`, decrypt only server-side, migrate legacy plaintext settings, and never return the secret to the browser.
 - WhatsApp onboarding must target Meta Embedded Signup v4: v2/v3 were deprecated on 2026-10-15. The customer flow requires the JavaScript SDK and a Facebook Login for Business configuration; send the one-time code to the backend immediately (30-second TTL), exchange it server-to-server, store the business token encrypted, subscribe the app to the customer's WABA webhooks, and register the phone number when the selected flow requires it. Coexistence flows differ and must not be blindly registered again.
 - Embedded Signup is not enabled merely by code. The platform must qualify as a Meta Tech Provider or Solution Partner and obtain Advanced Access/App Review for the permissions selected in its configuration. Do not claim production onboarding until those approvals and a real customer test are complete.
+
+
+### Postiz multi-tenant ownership safety (2026-12-16)
+
+- The current Postiz public connect-link flow stores the Postiz organization/provider in Redis and returns to the supplied redirectUrl, but its public API does not return the created integration ID in that redirect. The callback response exposes returnURL separately in Postiz's own frontend flow; the external redirect is not an ownership proof.
+- Never assign a channel to a tenant by comparing a before/after /integrations snapshot. It races across simultaneous customer connects and can claim an unrelated manual connection.
+- Until Postiz is extended to return a signed, one-time integration ID (or a per-tenant Postiz organization is used), keep newly connected channels unassigned and require an agency admin to map them explicitly. This is fail-closed: it may delay activation, but it cannot silently cross tenant boundaries.
+- Regression tests must prove that a newly visible, unassigned Postiz channel is not returned by /api/social for any tenant until an authorized agency mapping is written. Also test concurrent connects, duplicate callbacks, cancelled/expired links and manual Postiz-side connections.
