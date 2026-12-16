@@ -20,9 +20,17 @@ const fake = async (input: string, init: RequestInit = {}) => {
   const json = (value: any, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
   const u = new URL(url);
   if (u.pathname.endsWith('/oauth/access_token')) return json({ access_token: ACCESS_TOKEN, token_type: 'bearer' });
+  if (u.pathname.endsWith('/555555/phone_numbers')) {
+    if (auth !== `Bearer ${ACCESS_TOKEN}`) return json({ error: { message: 'unauthorized' } }, 401);
+    return json({ data: [] });
+  }
   if (u.pathname.endsWith('/222222/phone_numbers')) {
     if (auth !== `Bearer ${ACCESS_TOKEN}`) return json({ error: { message: 'unauthorized' } }, 401);
     return json({ data: [{ id: '333333', display_phone_number: '+55 79 99999-0000', verified_name: 'Empresa Teste' }] });
+  }
+  if (u.pathname.endsWith('/555555/subscribed_apps')) {
+    if (method !== 'POST' || auth !== `Bearer ${ACCESS_TOKEN}`) return json({ error: { message: 'unauthorized' } }, 401);
+    return json({ success: true });
   }
   if (u.pathname.endsWith('/222222/subscribed_apps')) {
     if (method !== 'POST' || auth !== `Bearer ${ACCESS_TOKEN}`) return json({ error: { message: 'unauthorized' } }, 401);
@@ -75,6 +83,16 @@ describe('Meta Embedded Signup v5', () => {
     expect(row.app_secret).not.toBe('a'.repeat(32));
     expect(calls.some((c) => c.url.includes('client_secret='))).toBe(true);
     expect(calls.some((c) => c.method === 'POST' && c.url.includes('/222222/subscribed_apps'))).toBe(true);
+  });
+
+  it('validates the phone across every v5 messaging account and subscribes all granted accounts', async () => {
+    calls.length = 0;
+    const r = await t.api.post('/api/settings/meta/embedded-signup/complete', {
+      code: 'one-time-code', messaging_account_ids: ['222222', '555555'], phone_number_id: '333333',
+    });
+    expect(r.status).toBe(200);
+    expect(calls.some((c) => c.url.includes('/222222/subscribed_apps') && c.method === 'POST')).toBe(true);
+    expect(calls.some((c) => c.url.includes('/555555/subscribed_apps') && c.method === 'POST')).toBe(true);
   });
 
   it('rejects an ID not returned by the authorized WABA', async () => {
