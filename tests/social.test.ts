@@ -118,23 +118,30 @@ describe('social planner (Postiz)', () => {
     expect((await t.api.get('/api/social/analytics/int-agency')).status).toBe(404);
   });
 
-  it('assigns a newly connected channel to the sub-account that connected it', async () => {
+  it('does not infer tenant ownership from Postiz snapshots; agency must assign the channel', async () => {
     calls.length = 0;
     const r = await t.api.post('/api/social/connect/x');
     expect(r.data.url).toContain('postiz.test/integrations/connect');
+    expect(r.data.pending_assignment).toBe(true);
     const connect = calls.find((c) => c.path === '/integrations/connect' && c.method === 'POST')!;
     expect(connect.body).toMatchObject({ integration: 'x', redirectUrl: 'http://localhost/app/social?postiz=connected' });
+
+    // A newly visible channel is not silently exposed to the tenant that happened
+    // to have a pending OAuth flow. The Postiz redirect contains no canonical ID.
     integrations = [...integrations, { id: 'int-new', name: 'Neu', identifier: 'x', picture: '', disabled: false, profile: 'neu' }];
-    const s = (await t.api.get('/api/social?refresh=1')).data;
-    expect(s.channels.map((c: any) => c.id)).toContain('int-new');
-    expect(s.channels.map((c: any) => c.id)).not.toContain('int-agency');
+    expect((await t.api.get('/api/social?refresh=1')).data.channels.map((c: any) => c.id)).not.toContain('int-new');
+    const agency = (await t.api.get('/api/agency/social')).data;
+    expect(agency.channels.find((c: any) => c.id === 'int-new').location_ids).toEqual([]);
+
+    // Only an authenticated agency admin can explicitly map the channel.
+    expect((await t.api.put('/api/agency/social/channels/int-new', { location_id: t.api.location })).status).toBe(200);
+    expect((await t.api.get('/api/social?refresh=1')).data.channels.map((c: any) => c.id)).toContain('int-new');
     expect((await t.api.post('/api/social/connect/listmonk')).status).toBe(400);
-    // One channel for two projects.
+    // One channel may be assigned to more than one project by an agency admin.
     const other = (await t.api.post('/api/locations', { name: 'Produkt' })).data.id;
     expect((await t.api.put('/api/agency/social/channels/int-x', { location_ids: [t.api.location, other] })).data.location_ids).toHaveLength(2);
     const ag = (await t.api.get('/api/agency/social')).data.channels.find((c: any) => c.id === 'int-x');
     expect(ag.location_ids.sort()).toEqual([t.api.location, other].sort());
-    expect((await t.api.get('/api/social?refresh=1')).data.channels.map((c: any) => c.id)).toContain('int-x');
   });
 
   it('posts drafts from workflows', async () => {
