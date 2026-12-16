@@ -57,6 +57,15 @@ Deliver POLCRM IA as a Brazilian Portuguese, multi-tenant commercial CRM/SaaS bu
 - Translate and review UI labels, server errors, workflow trigger/action names, dynamic templates, public pages, emails, API docs and onboarding content. Keep merge fields and interpolation placeholders exactly intact.
 - Run `npm run i18n:check` for release gates and `npm run i18n:check -- --todo pt` to track remaining pt-BR work. Do not claim complete localization while any user-facing namespace or dynamic message remains untranslated.
 
+### CI and localization lessons learned
+
+- The Android CI matrix must run only when `android/**` changes. Editing the CI workflow itself must not trigger Android builds.
+- Do not request the removed Android SDK package `tools`; install `platform-tools` and let Gradle resolve the project's declared SDK packages.
+- `npm run i18n:check` currently permits locales listed in `INCOMPLETE_LOCALES`. It is not evidence that pt-BR is complete.
+- Always run `npm run i18n:check -- --todo pt` and publish its output as a build artifact. Track remaining namespaces until the locale can be removed from `INCOMPLETE_LOCALES`.
+- The browser's pt-BR translator currently uses English as a temporary fallback. Server-side errors also need a pt-BR catalog; the generic-error fallback prevents German leakage but does not replace translated error messages.
+- A successful Docker smoke test proves process startup and health endpoints, not CRM behavior or tenant isolation.
+
 ### 4. Verification gates
 
 Use the lockfile and scripts actually present in the checked-out branch. For the current upstream package scripts, the standard checks are:
