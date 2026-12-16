@@ -134,6 +134,7 @@ describe('social planner (Postiz)', () => {
     expect(agency.channels.find((c: any) => c.id === 'int-new').location_ids).toEqual([]);
 
     // Only an authenticated agency admin can explicitly map the channel.
+    expect((await t.api.put('/api/agency/social/channels/not-in-postiz', { location_id: t.api.location })).status).toBe(404);
     expect((await t.api.put('/api/agency/social/channels/int-new', { location_id: t.api.location })).status).toBe(200);
     expect((await t.api.get('/api/social?refresh=1')).data.channels.map((c: any) => c.id)).toContain('int-new');
     expect((await t.api.post('/api/social/connect/listmonk')).status).toBe(400);
