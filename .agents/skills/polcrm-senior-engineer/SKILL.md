@@ -138,3 +138,5 @@ npm run oss:check
 - Never assign a channel to a tenant by comparing a before/after /integrations snapshot. It races across simultaneous customer connects and can claim an unrelated manual connection.
 - Until Postiz is extended to return a signed, one-time integration ID (or a per-tenant Postiz organization is used), keep newly connected channels unassigned and require an agency admin to map them explicitly. This is fail-closed: it may delay activation, but it cannot silently cross tenant boundaries.
 - Regression tests must prove that a newly visible, unassigned Postiz channel is not returned by /api/social for any tenant until an authorized agency mapping is written. Also test concurrent connects, duplicate callbacks, cancelled/expired links and manual Postiz-side connections.
+
+- Agency mapping endpoint must verify the integration ID exists in the current Postiz organization before assigning it to one or more locations. Tenant mappings are allow-listed against the live agency channel inventory; never accept arbitrary channel IDs from client input.
