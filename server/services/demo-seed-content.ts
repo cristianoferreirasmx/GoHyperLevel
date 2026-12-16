@@ -33,7 +33,7 @@ export const DEAL_RATE: Record<PlanKey, number> = { agency: 4, physio: 3, craft:
 /** Invoices in the oldest month (growing 7.5 % per month), the quantity range and – instead of the products – own line items in cents. */
 export const REVENUE: Record<PlanKey, { perMonth: number; qtyMax: number; custom?: [name: string, cents: number][] }> = {
   agency: { perMonth: 2, qtyMax: 1, custom: [['Website-Relaunch', 680000], ['Website-Paket S', 249000], ['SEO-Audit', 69000], ['Logo + Corporate Design', 320000], ['Google-Ads-Einrichtung', 89000], ['Social-Media-Paket (Quartal)', 180000], ['Wartung & Hosting (Jahr)', 106800], ['Newsletter-Vorlagen', 95000]] },
-  physio: { perMonth: 4, qtyMax: 6 },
+  physio: { perMonth: 5, qtyMax: 6 },
   craft: { perMonth: 2, qtyMax: 2, custom: [['PV-Anlage 9,8 kWp', 1890000], ['Elektroinstallation Neubau (Abschlag)', 2460000], ['Smart-Home-Nachrüstung', 630000], ['Wallbox 11 kW inkl. Montage', 149000], ['Zählerschrank-Erneuerung', 280000], ['E-Check Mehrfamilienhaus', 189000], ['Wartung Elektroanlage', 72000]] },
   coach: { perMonth: 3, qtyMax: 3, custom: [['Firmen-Challenge Hafenlogistik', 390000], ['Retreat-Wochenende Ostsee', 240000], ['Workshop Gesund im Homeoffice', 120000]] },
   saas: { perMonth: 1, qtyMax: 1, custom: [['Onboarding & Datenübernahme', 29000], ['Schulung Schichtplanung (2 Std.)', 34000], ['Individuelle Schnittstelle', 120000]] },
