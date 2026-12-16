@@ -422,14 +422,15 @@ describe('APK distribution & App Links', () => {
     const r = await put(apk, { 'x-version-code': '3', 'x-version-name': '1.0.0', 'x-changelog': encodeURIComponent('Erste Version – mit Widgets') });
     const data = await r.json();
     expect(r.status).toBe(200);
-    expect(data).toMatchObject({ version_code: 3, version_name: '1.0.0', sha256: sha(apk), size: apk.length, changelog: 'Erste Version – mit Widgets', apk_url: 'http://localhost/downloads/hyperlevel.apk', min_supported_code: 0 });
+    expect(data).toMatchObject({ version_code: 3, version_name: '1.0.0', sha256: sha(apk), size: apk.length, changelog: 'Erste Version – mit Widgets', apk_url: 'http://localhost/downloads/polcrm-ia.apk', min_supported_code: 0 });
     expect((await put(apk, { 'x-version-code': '2', 'x-version-name': '0.9' })).status).toBe(400);
 
     const meta = await (await t.api.raw('/api/mobile/app')).json();
-    expect(meta).toEqual({ version_code: 3, version_name: '1.0.0', apk_url: 'http://localhost/downloads/hyperlevel.apk', sha256: sha(apk), size: apk.length, changelog: 'Erste Version – mit Widgets', min_supported_code: 0, uploaded_at: expect.any(String), page_url: 'http://localhost/android' });
-    const dl = await t.api.raw('/downloads/hyperlevel.apk');
+    expect(meta).toEqual({ version_code: 3, version_name: '1.0.0', apk_url: 'http://localhost/downloads/polcrm-ia.apk', sha256: sha(apk), size: apk.length, changelog: 'Erste Version – mit Widgets', min_supported_code: 0, uploaded_at: expect.any(String), page_url: 'http://localhost/android' });
+    const dl = await t.api.raw('/downloads/polcrm-ia.apk');
     expect(dl.headers.get('content-type')).toBe('application/vnd.android.package-archive');
-    expect(dl.headers.get('content-disposition')).toContain('hyperlevel.apk');
+    expect(dl.headers.get('content-disposition')).toContain('polcrm-ia.apk');
+    expect((await t.api.raw('/downloads/hyperlevel.apk')).status).toBe(200);
     // the old file name still serves the same file for apps installed before the rename
     const old = await t.api.raw('/downloads/gohigh.apk');
     expect(old.status).toBe(200);
@@ -448,7 +449,7 @@ describe('APK distribution & App Links', () => {
     expect(page).toContain('POLCRM IA fürs Handy');
     expect(page).toContain('Version 1.0.0 (3)');
     expect(page).toContain('<svg');
-    expect(page).toContain('href="/downloads/hyperlevel.apk"');
+    expect(page).toContain('href="/downloads/polcrm-ia.apk"');
     // the brand mark is the app icon unless the agency uploaded its own logo – never a bare letter
     expect(page).toMatch(/<img src="\/icon\.svg"/);
     expect(page).toContain('Apps aus dieser Quelle zulassen');
