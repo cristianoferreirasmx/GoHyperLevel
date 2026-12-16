@@ -188,23 +188,23 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
   const save = async () => {
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
-    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Tarif gespeichert');
+    const r = await act(() => (plan ? api.patch(`/api/saas/plans/${plan.id}`, body) : api.post('/api/saas/plans', body)), 'Plano salvo');
     setBusy(false);
     if (r) onSaved();
   };
   const markup = f.markup_percent === '' ? settings.markup_percent : Number(f.markup_percent);
   const resale = (k: string) => {
     const c = (settings.unit_cost?.[k] ?? 0) * (1 + markup / 100);
-    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} ct` : `${(c * 10).toFixed(2).replace('.', ',')} € je 1.000`;
+    return c >= 1 ? `${c.toFixed(2).replace('.', ',')} centavos` : `${(c * 10).toFixed(2).replace('.', ',')} por 1.000`;
   };
   return (
     <Modal
-      title={plan ? `Tarif „${plan.name}“` : 'Neuer Tarif'}
+      title={plan ? `Plano “${plan.name}”` : 'Novo plano'}
       onClose={onClose}
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
@@ -218,10 +218,10 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
         <Select value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={[["BRL", "Real brasileiro (BRL)"], ["USD", "Dólar americano (USD)"], ["EUR", "Euro (EUR)"]]} />
       </Field>
       <div className="grid3">
-        <Field label={`Preço por mês (${currencyCode})`} hint="vazio = sem cobrança mensal">
+        <Field label={"Preço por mês (" + currencyCode + ")"} hint="vazio = sem cobrança mensal">
           <Input value={f.price_month} onChange={(v) => setF({ ...f, price_month: v })} inputMode="decimal" placeholder="49" />
         </Field>
-        <Field label={`Preço por ano (${currencyCode})`} hint="vazio = sem cobrança anual">
+        <Field label={"Preço por ano (" + currencyCode + ")"} hint="vazio = sem cobrança anual">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
         <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
