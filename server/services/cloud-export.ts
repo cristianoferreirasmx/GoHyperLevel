@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { App } from '../core/app.js';
 import { toCsv } from '../core/csv.js';
 import { isSealed } from '../core/secrets.js';
+import { extFor } from '../core/files.js';
 import { now } from '../core/util.js';
 import { buildZip } from './acc-datev.js';
 
@@ -106,6 +107,15 @@ function fileTokens(app: App, scopes: Scope[], dirs: string[]): Set<string> {
     const st = app.db.raw.prepare(`SELECT * FROM "${s.name}" WHERE ${s.where}`);
     const rows = typeof st.iterate === 'function' ? st.iterate() : st.all();
     for (const r of rows as Iterable<Record<string, unknown>>) for (const v of Object.values(r)) take(v);
+  }
+  // HR documents derive their disk filename from (id, MIME), not a `file` column. Keep this mapping explicit so
+  // tenant erasure cannot leave personnel documents behind if the generic generated-token scan changes.
+  const hr = scopes.find((s) => s.name === 'hr_documents');
+  if (hr) {
+    for (const d of app.db.all<{ id: string; mime: string }>(`SELECT id, mime FROM hr_documents WHERE ${hr.where}`)) {
+      const filename = `${d.id}${extFor(d.mime)}`;
+      if (IDLIKE.test(d.id) && (names.has(d.id) || names.has(filename))) out.add(d.id);
+    }
   }
   return out;
 }
