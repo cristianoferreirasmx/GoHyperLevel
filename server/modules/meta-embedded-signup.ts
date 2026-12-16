@@ -23,7 +23,7 @@ export const metaEmbeddedSignupModule: Module = {
     });
     const ready = () => {
       const c = config();
-      return !!(c.appId && c.configId && c.appSecret && /^v\\d{2}\\.\\d$/.test(c.apiVersion));
+      return !!(c.appId && c.configId && c.appSecret && /^v\d{2}\.\d$/.test(c.apiVersion));
     };
     const json = async (url: string, init?: RequestInit) => {
       const response = await fetcher()(url, { ...init, signal: AbortSignal.timeout(15_000) });
@@ -52,7 +52,7 @@ export const metaEmbeddedSignupModule: Module = {
       const code = str(ctx.body.code, 'Código de autorização', { required: true, max: 4096 });
       const wabaId = str(ctx.body.waba_id, 'WABA ID', { required: true, max: 40 });
       let phoneId = str(ctx.body.phone_number_id, 'Phone Number ID', { max: 40 });
-      if (!/^\\d{3,40}$/.test(wabaId) || (phoneId && !/^\\d{3,40}$/.test(phoneId))) throw bad('Identificadores Meta inválidos');
+      if (!/^\d{3,40}$/.test(wabaId) || (phoneId && !/^\d{3,40}$/.test(phoneId))) throw bad('Identificadores Meta inválidos');
 
       // OAuth codes are single-use and expire quickly. Exchange immediately; never send the app secret to the browser.
       const exchange = new URL(`https://graph.facebook.com/${c.apiVersion}/oauth/access_token`);
