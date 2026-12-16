@@ -70,11 +70,12 @@ export const metaEmbeddedSignupModule: Module = {
       const phone = numbers.find((item: any) => String(item?.id) === phoneId);
       if (!phone) throw new HttpError(phoneId ? 403 : 409, phoneId ? 'O número informado não pertence à conta WhatsApp autorizada' : 'A Meta não informou o número e a conta possui vários números. Reconecte e selecione o número desejado.');
 
+      const existing = app.db.get<{ location_id: string }>('SELECT location_id FROM meta_accounts WHERE wa_phone_number_id = ? AND location_id != ?', phoneId, ctx.locationId);
+      if (existing) throw new HttpError(409, 'Este número já está conectado a outra empresa');
+
       // Subscribe before persisting the connection. If Meta rejects, the client can restart signup safely.
       await graph(c.apiVersion, `${wabaId}/subscribed_apps`, accessToken, 'POST');
 
-      const existing = app.db.get<{ location_id: string }>('SELECT location_id FROM meta_accounts WHERE wa_phone_number_id = ? AND location_id != ?', phoneId, ctx.locationId);
-      if (existing) throw new HttpError(409, 'Este número já está conectado a outra empresa');
       const current = app.db.get<any>('SELECT * FROM meta_accounts WHERE location_id = ?', ctx.locationId);
       const sealedToken = sealSecret(app, accessToken);
       const sealedAppSecret = sealSecret(app, c.appSecret);
