@@ -36,7 +36,7 @@ const fake = (async (input: any, init: any = {}) => {
     return json({ ok: true });
   }
   if (path.startsWith('/analytics/')) return json([{ label: 'Followers', data: [{ total: '120', date: '2026-10-01' }], percentageChange: 5 }]);
-  if (path.startsWith('/social/')) return json({ url: 'https://twitter.com/i/oauth2/authorize?state=abc' });
+  if (path === '/integrations/connect' && init.method === 'POST') return json({ url: 'https://postiz.test/integrations/connect?token=connect-token' });
   return json({ message: 'nope' }, 404);
 }) as unknown as typeof fetch;
 
@@ -61,6 +61,16 @@ describe('social planner (Postiz)', () => {
     const ag = (await t.api.get('/api/agency/social')).data;
     expect(ag.connected).toBe(true);
     expect(JSON.stringify(ag)).not.toContain('good-key');
+    const stored = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
+    expect(JSON.parse(stored.value).api_key).toMatch(/^v[12]:/);
+    // Legacy plaintext settings are migrated to encrypted storage on read.
+    const legacy = JSON.parse(stored.value);
+    legacy.api_key = 'good-key';
+    t.app.db.run('UPDATE agency_settings SET value = ? WHERE key = ?', JSON.stringify(legacy), 'postiz');
+    expect((await t.api.get('/api/agency/social')).data.connected).toBe(true);
+    const migrated = t.app.db.get<{ value: string }>('SELECT value FROM agency_settings WHERE key = ?', 'postiz');
+    expect(JSON.parse(migrated.value).api_key).toMatch(/^v[12]:/);
+    expect(JSON.parse(migrated.value).api_key).not.toBe('good-key');
     expect(ag.channels).toHaveLength(4);
   });
 
@@ -70,7 +80,7 @@ describe('social planner (Postiz)', () => {
     const s = (await t.api.get('/api/social')).data;
     expect(s.channels.map((c: any) => c.id).sort()).toEqual(['int-li', 'int-x', 'int-yt']);
     expect(s.channels.find((c: any) => c.id === 'int-yt').supported).toBe(false);
-    expect(s.postiz_url).toBe('https://postiz.test');
+    expect(s).not.toHaveProperty('postiz_url');
 
     // Validation: foreign channel, too long for X, unsupported platform, past date.
     expect((await t.api.post('/api/social/posts', { content: 'Hallo', integration_ids: ['int-agency'], type: 'now' })).status).toBe(400);
@@ -105,8 +115,11 @@ describe('social planner (Postiz)', () => {
   });
 
   it('assigns a newly connected channel to the sub-account that connected it', async () => {
+    calls.length = 0;
     const r = await t.api.post('/api/social/connect/x');
-    expect(r.data.url).toContain('twitter.com');
+    expect(r.data.url).toContain('postiz.test/integrations/connect');
+    const connect = calls.find((c) => c.path === '/integrations/connect' && c.method === 'POST')!;
+    expect(connect.body).toMatchObject({ integration: 'x', redirectUrl: 'http://localhost/app/social?postiz=connected' });
     integrations = [...integrations, { id: 'int-new', name: 'Neu', identifier: 'x', picture: '', disabled: false, profile: 'neu' }];
     const s = (await t.api.get('/api/social?refresh=1')).data;
     expect(s.channels.map((c: any) => c.id)).toContain('int-new');
