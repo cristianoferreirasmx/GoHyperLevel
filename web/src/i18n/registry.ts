@@ -253,6 +253,8 @@ export const CATALOGS: { [L in Exclude<Locale, typeof SOURCE_LOCALE>]: Partial<R
     inbox: () => import('./pt/inbox'),
     calendar: () => import('./pt/calendar'),
     settings: () => import('./pt/settings'),
+    workflows: () => import('./pt/workflows'),
+    wfcanvas: () => import('./pt/wfcanvas'),
   },
 
 };
