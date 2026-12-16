@@ -50,9 +50,12 @@ export const metaEmbeddedSignupModule: Module = {
       if (!ready()) throw new HttpError(503, 'Conexão Meta ainda não configurada pela agência');
       const c = config();
       const code = str(ctx.body.code, 'Código de autorização', { required: true, max: 4096 });
-      const wabaId = str(ctx.body.waba_id, 'WABA ID', { required: true, max: 40 });
+      const rawAccountIds = Array.isArray(ctx.body.messaging_account_ids) ? ctx.body.messaging_account_ids : [ctx.body.waba_id];
+      const accountIds = [...new Set(rawAccountIds.map((value: unknown) => String(value ?? '').trim()).filter(Boolean))] as string[];
       let phoneId = str(ctx.body.phone_number_id, 'Phone Number ID', { max: 40 });
-      if (!/^\d{3,40}$/.test(wabaId) || (phoneId && !/^\d{3,40}$/.test(phoneId))) throw bad('Identificadores Meta inválidos');
+      if (!accountIds.length || accountIds.length > 10 || accountIds.some((value) => !/^\d{3,40}$/.test(value)) || (phoneId && !/^\d{3,40}$/.test(phoneId))) {
+        throw bad('Identificadores Meta inválidos');
+      }
 
       // OAuth codes are single-use and expire quickly. Exchange immediately; never send the app secret to the browser.
       const exchange = new URL(`https://graph.facebook.com/${c.apiVersion}/oauth/access_token`);
@@ -63,18 +66,25 @@ export const metaEmbeddedSignupModule: Module = {
       const accessToken = String(exchanged?.access_token ?? '');
       if (accessToken.length < 30 || accessToken.length > 8192) throw new HttpError(502, 'Meta não retornou um token válido');
 
-      // Trust the granted token, not browser postMessage IDs: confirm the selected number is in this WABA.
-      const phoneList = await graph(c.apiVersion, `${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name`, accessToken);
-      const numbers = Array.isArray(phoneList?.data) ? phoneList.data : [];
-      if (!phoneId && numbers.length === 1) phoneId = String(numbers[0].id);
-      const phone = numbers.find((item: any) => String(item?.id) === phoneId);
-      if (!phone) throw new HttpError(phoneId ? 403 : 409, phoneId ? 'O número informado não pertence à conta WhatsApp autorizada' : 'A Meta não informou o número e a conta possui vários números. Reconecte e selecione o número desejado.');
+      // v5 may grant multiple messaging accounts. Verify the phone against every granted account;
+      // never trust IDs supplied by postMessage without checking them with the exchanged token.
+      const grantedNumbers: Array<{ accountId: string; phone: any }> = [];
+      for (const accountId of accountIds) {
+        const phoneList = await graph(c.apiVersion, `${accountId}/phone_numbers?fields=id,display_phone_number,verified_name`, accessToken);
+        const numbers = Array.isArray(phoneList?.data) ? phoneList.data : [];
+        for (const item of numbers) grantedNumbers.push({ accountId, phone: item });
+      }
+      if (!phoneId && grantedNumbers.length === 1) phoneId = String(grantedNumbers[0].phone?.id ?? '');
+      const match = grantedNumbers.find((entry) => String(entry.phone?.id) === phoneId);
+      if (!match) throw new HttpError(phoneId ? 403 : 409, phoneId ? 'O número informado não pertence a nenhuma conta WhatsApp autorizada' : 'A Meta não informou o número e as contas possuem vários números. Reconecte e selecione o número desejado.');
+      const wabaId = match.accountId;
+      const phone = match.phone;
 
       const existing = app.db.get<{ location_id: string }>('SELECT location_id FROM meta_accounts WHERE wa_phone_number_id = ? AND location_id != ?', phoneId, ctx.locationId);
       if (existing) throw new HttpError(409, 'Este número já está conectado a outra empresa');
 
-      // Subscribe before persisting the connection. If Meta rejects, the client can restart signup safely.
-      await graph(c.apiVersion, `${wabaId}/subscribed_apps`, accessToken, 'POST');
+      // Subscribe every granted account before persisting the selected phone connection.
+      for (const accountId of accountIds) await graph(c.apiVersion, `${accountId}/subscribed_apps`, accessToken, 'POST');
 
       const current = app.db.get<any>('SELECT * FROM meta_accounts WHERE location_id = ?', ctx.locationId);
       const sealedToken = sealSecret(app, accessToken);
