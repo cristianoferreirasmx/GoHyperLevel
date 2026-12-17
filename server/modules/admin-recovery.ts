@@ -136,6 +136,12 @@ export const adminRecoveryModule: Module = {
       const passwordHash = await hashPasswordAsync(password);
       const admin = admins[0];
       const claimed = db.tx(() => {
+        const currentAdmins = db.all<{ id: string; email: string }>(
+          "SELECT id, email FROM users WHERE role = 'admin' ORDER BY created_at",
+        );
+        if (currentAdmins.length !== 1 || currentAdmins[0].id !== admin.id) {
+          throw new HttpError(409, 'A conta administradora mudou durante a recuperação. Nenhuma senha foi alterada.');
+        }
         const used = db.run(
           'UPDATE admin_recovery_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?',
           now(),
@@ -143,7 +149,8 @@ export const adminRecoveryModule: Module = {
           now(),
         ).changes;
         if (!used) return false;
-        db.run("UPDATE users SET password_hash = ? WHERE id = ? AND role = 'admin'", passwordHash, admin.id);
+        const changed = db.run("UPDATE users SET password_hash = ? WHERE id = ? AND role = 'admin'", passwordHash, admin.id).changes;
+        if (!changed) throw new HttpError(409, 'A conta administradora não foi encontrada. Nenhuma senha foi alterada.');
         db.run('DELETE FROM sessions WHERE user_id = ?', admin.id);
         return true;
       });
