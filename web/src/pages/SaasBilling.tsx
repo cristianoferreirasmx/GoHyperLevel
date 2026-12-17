@@ -59,12 +59,12 @@ export function SaasBanner({ account, onChange }: { account?: SaasAccount | null
       <span className="grow">{b.text}</span>
       {b.action === 'portal' && (
         <button className="btn small" onClick={openPortal}>
-          Zahlung aktualisieren
+          Atualizar pagamento
         </button>
       )}
       {b.action === 'undo_cancel' && (
         <button className="btn small secondary" onClick={() => act(() => api.post('/api/saas/account/cancel', { undo: true }), 'Assinatura mantida').then((r) => r && onChange?.())}>
-          Kündigung zurücknehmen
+          Desfazer cancelamento
         </button>
       )}
       {b.action !== 'portal' && b.tone !== 'info' && <Link to="settings/subscription">Assinatura e cobrança</Link>}
@@ -80,7 +80,7 @@ export function PlanLocked() {
       <h2>Não incluído no seu plano</h2>
       <p className="muted">Este recurso não está incluído no seu plano atual. Faça upgrade para liberá-lo.</p>
       <Link to="settings/subscription" className="btn">
-        Tarif ansehen
+        Ver planos
       </Link>
     </div>
   );
@@ -159,7 +159,7 @@ export function SubscriptionSettings() {
           </div>
         </div>
         <ul className="saas-facts">
-          {a.status === 'trialing' && a.trial_end && <li>Testphase bis {d(a.trial_end)}</li>}
+          {a.status === 'trialing' && a.trial_end && <li>Período de teste até {d(a.trial_end)}</li>}
           {a.current_period_end && <li>{a.cancel_at_period_end ? `Termina em ${d(a.current_period_end)}` : `Próxima renovação: ${d(a.current_period_end)}`}</li>}
           {a.status === 'past_due' && a.grace_until && <li>Efetue o pagamento até {d(a.grace_until)}; depois disso, a conta será pausada.</li>}
           {a.read_only && <li>A conta ficará somente para leitura até a confirmação do pagamento.</li>}
@@ -169,23 +169,23 @@ export function SubscriptionSettings() {
           {a.portal ? (
             <>
               <button className="btn" onClick={openPortal}>
-                <Icon name="card" /> Zahlung & Rechnungen verwalten
+                <Icon name="card" /> Gerenciar pagamentos e faturas
               </button>
               {a.cancel_at_period_end ? (
                 <button className="btn secondary" onClick={() => act(() => api.post('/api/saas/account/cancel', { undo: true }), 'Assinatura mantida').then((r) => r && refresh())}>
-                  Kündigung zurücknehmen
+                  Desfazer cancelamento
                 </button>
               ) : (
                 a.status !== 'canceled' && (
                   <button className="btn ghost" onClick={cancel}>
-                    Abo kündigen
+                    Cancelar assinatura
                   </button>
                 )
               )}
             </>
           ) : (
             <p className="muted small" style={{ margin: 0 }}>
-              Fragen zu Tarif oder Rechnung? {a.support_email ? <a href={`mailto:${a.support_email}`}>{a.support_email}</a> : 'Entre em contato com sua agência.'}
+              Dúvidas sobre o plano ou a fatura? {a.support_email ? <a href={`mailto:${a.support_email}`}>{a.support_email}</a> : 'Entre em contato com sua agência.'}
             </p>
           )}
         </div>
@@ -212,7 +212,7 @@ export function SubscriptionSettings() {
             ))}
           </div>
           <p className="muted small" style={{ marginBottom: 0 }}>
-            Für diese Bereiche {a.support_email ? <a href={`mailto:${a.support_email}?subject=${encodeURIComponent('Upgrade de plano')}`}>solicite um plano superior</a> : 'solicite um plano superior à sua agência'}.
+            Para estes recursos {a.support_email ? <a href={`mailto:${a.support_email}?subject=${encodeURIComponent('Upgrade de plano')}`}>solicite um plano superior</a> : 'solicite um plano superior à sua agência'}.
           </p>
         </div>
       )}

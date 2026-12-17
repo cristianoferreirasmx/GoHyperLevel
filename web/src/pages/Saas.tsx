@@ -67,7 +67,7 @@ function Overview({ goSettings }: { goSettings: () => void }) {
     <>
       {!x.stripe_connected && (
         <div className="notice-warn">
-          Agentur-Stripe ist noch nicht verbunden – Tarife lassen sich nur ohne Stripe vergeben.{' '}
+          O Stripe da agência ainda não está conectado. Os planos só podem ser atribuídos manualmente.{' '}
           <a href="#" onClick={(e) => (e.preventDefault(), goSettings())}>
             Jetzt einrichten
           </a>
@@ -204,7 +204,7 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
       wide
       footer={
         <button className="btn" disabled={busy || !f.name} onClick={save}>
-          Speichern{settings.connected ? ' & mit Stripe abgleichen' : ''}
+          Salvar{settings.connected ? ' e sincronizar com Stripe' : ''}
         </button>
       }
     >
@@ -284,10 +284,10 @@ function Plans({ settings }: { settings: any }) {
     <>
       <div className="actions" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <p className="muted" style={{ margin: 0 }}>
-          Tarife bestimmen, welche Bereiche ein Kunden-Account sieht und wie viel er nutzen darf. Preise landen als Produkt + Preise in deinem Stripe-Konto.
+          Os planos definem quais recursos cada conta de cliente pode acessar e seus limites de uso. Os preços são sincronizados como produto e preços na sua conta Stripe.
         </p>
         <button className="btn" onClick={() => setEdit({})}>
-          + Neuer Tarif
+          + Novo plano
         </button>
       </div>
       {plans.data.length ? (
@@ -322,7 +322,7 @@ function Plans({ settings }: { settings: any }) {
                   {p.subscribers} {p.subscribers === 1 ? 'Conta' : 'Contas'} ·{' '}
                   {p.sync_error ? (
                     <span title={p.sync_error} style={{ color: 'var(--red)' }}>
-                      Stripe-Fehler
+                      Erro do Stripe
                     </span>
                   ) : p.stripe_product_id ? (
                     'sincronizado com Stripe'
@@ -408,15 +408,15 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
           <p className="muted small">Gerenciado pelo Stripe: alterar o plano atualiza a assinatura no Stripe (com cobrança proporcional). O status é informado pelo Stripe.</p>
           <div className="actions">
             <button className="btn" disabled={busy} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv }), 'Plano alterado')}>
-              Tarif ändern
+              Alterar plano
             </button>
             {sub.cancel_at_period_end ? (
               <button className="btn secondary" disabled={busy} onClick={() => run(() => api.post(`/api/saas/locations/${row.location_id}/cancel`, { undo: true }), 'Cancelamento desfeito')}>
-                Kündigung zurücknehmen
+                Desfazer cancelamento
               </button>
             ) : (
               <button className="btn secondary" disabled={busy} onClick={() => confirmAsk('Cancelar ao fim do período?') && run(() => api.post(`/api/saas/locations/${row.location_id}/cancel`, {}), 'Cancelado')}>
-                Zum Laufzeitende kündigen
+                Cancelar ao fim do período
               </button>
             )}
             <button className="btn ghost" disabled={busy} onClick={() => confirmAsk('Encerrar a assinatura agora? A conta ficará somente para leitura.') && run(() => api.post(`/api/saas/locations/${row.location_id}/cancel`, { now: true }), 'Encerrado')}>
@@ -428,10 +428,10 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <div className="actions" style={{ margin: '4px 0 10px' }}>
             <label className="check">
-              <input type="radio" checked={f.mode === 'manual'} onChange={() => setF({ ...f, mode: 'manual' })} /> Ohne Stripe vergeben
+              <input type="radio" checked={f.mode === 'manual'} onChange={() => setF({ ...f, mode: 'manual' })} /> Atribuir manualmente (sem Stripe)
             </label>
             <label className="check">
-              <input type="radio" checked={f.mode === 'stripe'} onChange={() => setF({ ...f, mode: 'stripe' })} /> Stripe-Bezahllink an den Kunden
+              <input type="radio" checked={f.mode === 'stripe'} onChange={() => setF({ ...f, mode: 'stripe' })} /> Enviar link de pagamento do Stripe ao cliente
             </label>
           </div>
           {f.mode === 'manual' ? (
@@ -441,18 +441,18 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
               </Field>
               <div className="actions">
                 <button className="btn" disabled={busy || !f.plan_id} onClick={() => run(() => api.put(`/api/saas/locations/${row.location_id}`, { plan_id: f.plan_id, interval: iv, status: f.status }), 'Plano salvo')}>
-                  Speichern
+                  Salvar
                 </button>
                 {sub && (
                   <button className="btn ghost" disabled={busy} onClick={() => confirmAsk('Remover o plano? A conta ficará sem limites.') && run(() => api.del(`/api/saas/locations/${row.location_id}`), 'Plano removido')}>
-                    Tarif entfernen
+                    Remover plano
                   </button>
                 )}
               </div>
             </>
           ) : (
             <>
-              <Field label="E-mail do cliente" hint="füllt Stripe Checkout vor">
+              <Field label="E-mail do cliente" hint="preenche o checkout do Stripe">
                 <Input type="email" value={f.email} onChange={(v) => setF({ ...f, email: v })} placeholder="cliente@empresa.com.br" />
               </Field>
               <button
@@ -531,7 +531,7 @@ function Accounts() {
                   <td className="nowrap">{r.mrr_cents ? money(r.mrr_cents) : '–'}</td>
                   <td>
                     <button className="btn small secondary" disabled={!plans.data!.length} onClick={() => setEdit(r)}>
-                      Tarif
+                      Plano
                     </button>
                   </td>
                 </tr>
@@ -619,7 +619,7 @@ function Settings({ data, onChange }: { data: any; onChange: (s: any) => void })
           <Icon name="card" /> Agentur-Stripe {data.connected ? <Badge tone="green">conectado</Badge> : <Badge>não conectado</Badge>} {data.connected && <Badge tone={data.live ? 'blue' : 'yellow'}>{data.live ? 'Live' : 'Modo de teste'}</Badge>}
         </h2>
         <p className="muted" style={{ marginTop: 0 }}>
-          Dein eigenes Stripe-Konto für die Abos deiner Kunden – getrennt vom Stripe, das ein Sub-Account für seine eigenen Rechnungen nutzt.
+          Sua conta Stripe para cobrar as assinaturas dos clientes — separada da conta Stripe que cada subconta eventualmente usa para suas próprias cobranças.
         </p>
         {data.account && (
           <p>
@@ -653,7 +653,7 @@ function Settings({ data, onChange }: { data: any; onChange: (s: any) => void })
         </MoreFields>
         <div className="actions">
           <button className="btn" disabled={busy || (!keys.secret_key && !keys.webhook_secret)} onClick={() => save(keys).then((r) => r && setKeys({ secret_key: '', webhook_secret: '' }))}>
-            Speichern
+            Salvar
           </button>
           <button className="btn secondary" disabled={busy || (!data.key_set && !keys.secret_key)} onClick={async () => setCheck(await act(() => api.post('/api/saas/settings/test', keys.secret_key ? { secret_key: keys.secret_key } : {})))}>
             Verbindung testen
@@ -678,7 +678,7 @@ function Settings({ data, onChange }: { data: any; onChange: (s: any) => void })
           <div className="actions">
             <CodeBox text={data.signup_url} />
             <a className="btn small secondary" href="/signup" target="_blank" rel="noopener">
-              Öffnen
+              Abrir
             </a>
           </div>
         </Field>
@@ -744,7 +744,7 @@ function Settings({ data, onChange }: { data: any; onChange: (s: any) => void })
             })
           }
         >
-          Einstellungen speichern
+          Salvar configurações
         </button>
       </div>
     </>

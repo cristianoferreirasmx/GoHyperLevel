@@ -80,7 +80,7 @@ function NewClient({ snapshots, onClose, onDone }: { snapshots: any[]; onClose: 
       wide
       footer={
         <button className="btn" disabled={!f.name || busy} onClick={save}>
-          Kunde anlegen
+          Criar cliente
         </button>
       }
     >
@@ -149,7 +149,7 @@ function Clients() {
           {list.length} clientes · {list.reduce((n, l) => n + l.contacts, 0)} contatos · {list.reduce((n, l) => n + l.funnels.length, 0)} sites/funis
         </span>
         <button className="btn" data-tour="clients-new" onClick={() => setModal(true)}>
-          + Neuer Kunde
+          + Novo cliente
         </button>
       </div>
       <div className="table-wrap" data-tour="clients-list">
@@ -201,7 +201,7 @@ function Clients() {
                 <td className="muted small">{l.last_activity ? ago(l.last_activity) : '–'}</td>
                 <td className="actions">
                   <button className="btn small" onClick={() => open(l.id)}>
-                    Öffnen
+                    Abrir
                   </button>
                   <button
                     className="btn small secondary"
@@ -299,7 +299,7 @@ function Snapshots() {
           </Field>
         </div>
         <button className="btn" style={{ marginBottom: 12 }} onClick={() => act(() => api.post('/api/snapshots', { location_id: src, name: nameV, include_knowledge: knowledge }), 'Modelo inicial criado').then(() => (setName(''), list.reload()))}>
-          Snapshot erstellen
+          Criar modelo inicial
         </button>
         <div style={{ marginBottom: 12 }}>
           <Check checked={knowledge} onChange={setKnowledge} label="Levar conhecimento" />
@@ -347,7 +347,7 @@ function Snapshots() {
                       Download
                     </a>
                     <button className="btn small ghost" onClick={() => confirmAsk('Excluir o modelo inicial?') && act(() => api.del(`/api/snapshots/${s.id}`)).then(list.reload)}>
-                      Löschen
+                      Excluir
                     </button>
                   </td>
                 </tr>
@@ -375,7 +375,7 @@ function Snapshots() {
                 }
               }}
             >
-              Hinzufügen
+              Adicionar
             </button>
           }
         >
@@ -479,7 +479,7 @@ function BrandingSettings({ locationId, onSaved }: { locationId?: string; onSave
             <input type="color" value={shown.color} onChange={(e) => set({ color: e.target.value })} />
             {locationId && v.color && (
               <button className="btn small secondary" onClick={() => set({ color: '' })}>
-                Agentur-Farbe
+                Cor da agência
               </button>
             )}
           </Field>
@@ -527,7 +527,7 @@ function BrandingSettings({ locationId, onSaved }: { locationId?: string; onSave
               }
             }}
           >
-            Speichern
+            Salvar
           </button>
         </p>
       </div>
@@ -558,7 +558,7 @@ function Integrations() {
           <Input value={url ?? v.url} onChange={setUrl} placeholder="https://postiz.suaagencia.com.br" />
         </Field>
         <Field label="Chave de API" hint="Postiz → Configurações → API pública">
-          <Input type="password" value={key} onChange={setKey} placeholder={v.key_set ? '•••••••• (gespeichert)' : ''} autoComplete="off" />
+          <Input type="password" value={key} onChange={setKey} placeholder={v.key_set ? '•••••••• (salvo)' : ''} autoComplete="off" />
         </Field>
         <p>
           <button
@@ -568,9 +568,9 @@ function Integrations() {
               if (r) (setKey(''), setUrl(null), s.reload());
             }}
           >
-            Speichern & testen
+            Salvar e testar
           </button>{' '}
-          {v.key_set && (v.connected ? <Badge tone="green">verbunden</Badge> : <Badge tone="red">{v.error || 'indisponível'}</Badge>)}
+          {v.key_set && (v.connected ? <Badge tone="green">conectado</Badge> : <Badge tone="red">{v.error || 'indisponível'}</Badge>)}
         </p>
       </div>
       {v.connected && (

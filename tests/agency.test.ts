@@ -113,6 +113,9 @@ describe('clients, snapshots and copying', () => {
     });
     expect(r.status).toBe(200);
     expect(r.data.location.timezone).toBe('America/Sao_Paulo');
+    const customer = t.browser();
+    expect((await customer.post('/api/auth/login', { email: 'meier@kunde.de', password: 'kunde1234' })).status).toBe(200);
+    expect((await customer.get('/api/me')).status).toBe(200);
     const loc = r.data.location.id;
     t.api.setLocation(loc);
     const pipes = (await t.api.get('/api/pipelines')).data;
