@@ -112,6 +112,7 @@ describe('clients, snapshots and copying', () => {
       user: { email: 'meier@kunde.de', password: 'kunde1234', permissions: ['funnels', 'contacts'] },
     });
     expect(r.status).toBe(200);
+    expect(r.data.location.timezone).toBe('America/Sao_Paulo');
     const loc = r.data.location.id;
     t.api.setLocation(loc);
     const pipes = (await t.api.get('/api/pipelines')).data;

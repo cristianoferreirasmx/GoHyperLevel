@@ -232,7 +232,7 @@ export const agencyModule: Module = {
     router.post('/api/agency/clients', 'admin', (ctx) => {
       const b = ctx.body ?? {};
       const name = str(b.name, 'Firmenname', { required: true, max: 120 });
-      const tz = str(b.timezone, 'Zeitzone') || 'Europe/Berlin';
+      const tz = str(b.timezone, 'Fuso horário') || 'America/Sao_Paulo';
       if (!isValidTz(tz)) throw bad('Unbekannte Zeitzone');
       const snap = b.snapshot_id ? db.get('SELECT * FROM snapshots WHERE id = ?', b.snapshot_id) : undefined;
       if (b.snapshot_id && !snap) throw bad('Snapshot nicht gefunden');

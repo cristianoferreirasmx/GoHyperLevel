@@ -62,7 +62,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Run isolated Vitest shard
-        run: npm test -- --shard=${{ matrix.shard }}/12
+        run: node scripts/test-shard.mjs ${{ matrix.shard }}/12
 
   docker:
     name: Docker image builds
