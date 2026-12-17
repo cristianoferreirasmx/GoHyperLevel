@@ -14,7 +14,7 @@ All variables are optional except `PGHL_BASE_URL`; much of it can also be set in
 | --- | --- |
 | `PGHL_BASE_URL` | Public address for links in e-mails (booking, invoice, unsubscribe). **Set it.** |
 | `PGHL_DOMAIN` | Domain for the bundled Caddy (`docker compose --profile caddy`) and the Traefik example; set by `scripts/install.sh` |
-| `PGHL_TIMEZONE` | Time zone of the first sub-account and of the demo reset (default `Europe/Berlin`) |
+| `PGHL_TIMEZONE` | Time zone of the first sub-account and of the demo reset (default `America/Sao_Paulo`) |
 | `PGHL_DATA_DIR` | Database, uploads, keys (default `./data`, `/data` in the container) |
 | `PORT`, `PGHL_PORT` | Port (default 4700) |
 | `PGHL_HOST`, `PGHL_WEB_DIR` | Listen address (default `127.0.0.1`, `0.0.0.0` with `PGHL_BEHIND_PROXY=1`) and folder of the built interface (default `./dist-web`) |
@@ -39,6 +39,7 @@ All variables are optional except `PGHL_BASE_URL`; much of it can also be set in
 | `PGHL_DATA_KEY`, `PGHL_DATA_KEY_PREVIOUS` | Optional: key for stored credentials (64 hex characters) and earlier keys (comma-separated). Default: `data/data.key` (created by `npm run rotate-secret`), otherwise derived from `data/secret` |
 | `PGHL_ALLOW_PRIVATE_FETCH=1` | For LAN-only installations: allows outgoing requests (webhooks, iCal, SMS gateway, SSO providers only reachable inside the Docker network such as `http://keycloak:8080`) to internal addresses – blocked otherwise (SSRF protection) |
 | `PGHL_AUTH_BREAK_GLASS=1` | Emergency access: admins may sign in with a password again despite required SSO, disabled password sign-in or required 2FA – set it only temporarily ([docs/auth.md](auth.md#policies)) |
+| `PGHL_ADMIN_RECOVERY_TOKEN` | Emergency password reset for the sole agency admin: random secret of at least 32 characters, accepted once for 30 minutes after startup. The link is served at `/admin-recovery`; remove the variable after use. Disabled when unset. |
 | `PGHL_PLUGIN_NETNS=off` | Werkstatt/plugins: turns off the separate network namespace for plugin scripts ([docs/werkstatt.md](werkstatt.md#configuration)) |
 | `PGHL_PLUGIN_SIGNING_KEY`, `PGHL_PLUGIN_SIGNING_KEY_ID`, `PGHL_PLUGIN_TRUSTED_KEYS` | Werkstatt/plugins: signing key (PKCS#8 PEM) and id this installation signs its plugin exports with and trusts itself, plus further trusted publishers as JSON ([docs/werkstatt.md](werkstatt.md#configuration)) |
 

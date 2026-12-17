@@ -236,6 +236,7 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
   // Query HR documents directly by the already-validated location IDs. This keeps HR erasure
   // independent of generic table-scope discovery, so a schema/scope regression cannot leave
   // employee documents behind when a sub-account is deleted.
+  const hrFilesToDelete: string[] = [];
   const hrDocumentsTable = app.db.get<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hr_documents'`);
   if (hrDocumentsTable) {
     const placeholders = locationIds.map(() => '?').join(', ');
@@ -246,6 +247,7 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
     for (const doc of documents) {
       if (!SAFE_ID.test(doc.id)) continue;
       const rel = `hr-docs/${doc.id}${extFor(doc.mime)}`;
+      hrFilesToDelete.push(rel);
       if (existsSync(join(app.config.dataDir, rel)) && !doomed.some((f) => f.rel === rel)) {
         doomed.push({ rel, size: statSync(join(app.config.dataDir, rel)).size, top: rel });
       }
@@ -282,9 +284,12 @@ export function eraseLocations(app: App, locationIds: string[], opts: { keep?: s
     try {
       rmSync(join(app.config.dataDir, f.top), { recursive: true, force: true });
     } catch {
-      /* best effort: a locked file does not stop the erasure */
+      /* best effort for non-sensitive derived files */
     }
   }
+  // HR records are sensitive personal data: retry their exact paths independently of the
+  // generic file-token collector and do not silently swallow filesystem errors.
+  for (const rel of hrFilesToDelete) rmSync(join(app.config.dataDir, rel), { force: true });
   return { rows, files: doomed.length };
 }
 

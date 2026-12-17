@@ -4,7 +4,7 @@ import { useLocale, useT } from '../i18n';
 import { Icon } from '../icons';
 import { useSession } from '../session';
 import { Empty, Link, PageHead, Spinner, useLoad } from '../ui';
-import { handbookMarkdown } from './handbook';
+import { academyContentLanguage, handbookMarkdown } from './handbook';
 import { Markdown } from './markdown';
 
 /** Scrolls to `#anchor` once the document is on screen. */
@@ -22,7 +22,8 @@ function useAnchor(ready: boolean) {
 export function DocViewer({ name }: { name: string }) {
   const t = useT('academy');
   const locale = useLocale();
-  const page = locale === 'en' ? name.replace(/\.de$/, '') : name;
+  const contentLocale = academyContentLanguage(locale);
+  const page = contentLocale === 'en' ? name.replace(/\.de$/, '') : name;
   const doc = useLoad(() => api.get<{ name: string; title: string; markdown: string }>(`/api/academy/docs/${encodeURIComponent(page)}`), [page]);
   useAnchor(!!doc.data);
   return (
@@ -52,7 +53,7 @@ export function Handbook() {
       </PageHead>
       <p className="muted no-print">{t('Tipp: Im Druckdialog „Als PDF speichern“ wählen – dann hast du das Handbuch als Datei. Die Markdown-Fassung liegt im Code unter docs/handbook.de.md (Englisch: docs/handbook.md).')}</p>
       <div className="card doc-card">
-        <Markdown text={handbookMarkdown(session.branding.name || 'HyperLevel', locale === 'pt' ? 'de' : locale)} />
+        <Markdown text={handbookMarkdown(session.branding.name || 'HyperLevel', academyContentLanguage(locale))} />
       </div>
     </div>
   );

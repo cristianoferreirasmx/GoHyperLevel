@@ -175,6 +175,10 @@ export const coreModule: Module = {
   ],
   register(app) {
     const { db, router } = app;
+    app.services.resetAuthFailures = (email: string, userId: string) => {
+      accountFails.delete(email);
+      accountFails.delete(`pw:${userId}`);
+    };
     const uploadDir = join(app.config.dataDir, 'uploads');
 
     // --- auth ---------------------------------------------------------------

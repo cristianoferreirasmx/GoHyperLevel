@@ -112,6 +112,19 @@ describe('clients, snapshots and copying', () => {
       user: { email: 'meier@kunde.de', password: 'kunde1234', permissions: ['funnels', 'contacts'] },
     });
     expect(r.status).toBe(200);
+    expect(r.data.location.timezone).toBe('America/Sao_Paulo');
+    const customerLogin = await fetch(t.base + '/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-pghl': '1' },
+      body: JSON.stringify({ email: 'meier@kunde.de', password: 'kunde1234' }),
+    });
+    expect(customerLogin.status).toBe(200);
+    const customerCookie = customerLogin.headers.get('set-cookie')?.split(';')[0];
+    expect(customerCookie).toBeTruthy();
+    const customerMe = await fetch(t.base + '/api/me', {
+      headers: { 'x-pghl': '1', cookie: customerCookie!, 'x-location-id': r.data.location.id },
+    });
+    expect(customerMe.status).toBe(200);
     const loc = r.data.location.id;
     t.api.setLocation(loc);
     const pipes = (await t.api.get('/api/pipelines')).data;

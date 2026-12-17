@@ -56,6 +56,10 @@ describe('deleting a sub-account', () => {
     recordings(loc, 'zorblax');
     // The shared security fixture does not create HR files; create one here so this test
     // actually exercises deletion of the hr-docs directory and its tenant-scoped database row.
+    // The main API client remains on the original account after creating `loc`; switch it
+    // explicitly so the employee and document belong to the sub-account being erased.
+    const home = t.api.location;
+    t.api.setLocation(loc);
     const employee = await t.api.post('/api/hr/employees', { first_name: 'Zora', last_name: 'Zorblax', email: 'zora@zorblax.example' });
     expect(employee.status, JSON.stringify(employee.data)).toBe(200);
     const hrDocument = await t.api.post(`/api/hr/employees/${employee.data.id}/documents`, {
@@ -65,6 +69,7 @@ describe('deleting a sub-account', () => {
       visibility: 'hr',
     });
     expect(hrDocument.status, JSON.stringify(hrDocument.data)).toBe(200);
+    t.api.setLocation(home);
     const cert = t.app.db.get<{ id: string }>('SELECT id FROM certificates WHERE location_id = ?', loc)!;
     expect((await fetch(`${t.base}/zertifikat/${cert.id}/pdf`)).status).toBe(200);
     const theirs = files().filter((f) => !before.includes(f));

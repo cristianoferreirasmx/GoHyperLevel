@@ -1,5 +1,6 @@
 import type { Module } from '../core/app.js';
 import { agencyModule } from './agency.js';
+import { adminRecoveryModule } from './admin-recovery.js';
 import { aiAssistantModule } from './ai-assistant.js';
 import { backupsModule } from './backups.js';
 import { trackingModule } from './tracking.js';
@@ -353,6 +354,7 @@ import { cloudSitesModule } from './cloud-sites.js';
  */
 export const MODULES: Module[] = [
   coreModule,
+  adminRecoveryModule,
   contactsModule,
   pipelinesModule,
   calendarsModule,
