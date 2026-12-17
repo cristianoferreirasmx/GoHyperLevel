@@ -126,6 +126,7 @@ import { buyOffersModule } from './buy-offers.js';
 import { saasModule } from './saas.js';
 import { saasGateModule } from './saas-gate.js';
 import { saasSignupModule } from './saas-signup.js';
+import { adminRecoveryModule } from './admin-recovery.js';
 import { cloudModule } from './cloud.js';
 import { publicUploadQuotaModule } from './public-upload-quota.js';
 import { cloudPagesModule } from './cloud-pages.js';
@@ -437,6 +438,7 @@ export const MODULES: Module[] = [
   saasModule,
   saasGateModule,
   saasSignupModule,
+  adminRecoveryModule,
   oauthConnectModule,
   calendarConnectModule,
   googleBusinessModule,
