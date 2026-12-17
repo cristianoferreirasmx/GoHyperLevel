@@ -5,8 +5,8 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     testTimeout: 20000,
     // SQLite integration tests need process isolation. CI's test-shard runner
-    // restarts Vitest every five files to avoid long-lived fork teardown crashes.
-    // Keep concurrency serial within each small batch.
+    // starts a fresh Vitest process for every test file to avoid long-lived
+    // fork teardown crashes and to isolate any leaked handles.
     pool: 'forks',
     isolate: true,
     maxWorkers: 1,
