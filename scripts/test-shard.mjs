@@ -9,7 +9,8 @@ const [shardArg = '1/1'] = process.argv.slice(2);
 const [shardText, totalText] = shardArg.split('/');
 const shard = Number(shardText);
 const total = Number(totalText);
-const fileTimeoutMs = 120_000;
+const batchSize = 5;
+const batchTimeoutMs = 120_000;
 
 if (!existsSync(testRoot) || !existsSync(vitestCli)) {
   console.error('Test runner could not find tests/ or node_modules/vitest/vitest.mjs.');
@@ -30,46 +31,41 @@ function collect(dir) {
   });
 }
 
-function runFile(file) {
+function runBatch(files, batchNumber, totalBatches) {
   return new Promise((resolve) => {
     let timedOut = false;
     let killTimer;
     const detached = process.platform !== 'win32';
-    let child;
-    try {
-      child = spawn(process.execPath, [vitestCli, 'run', file], {
-        cwd: root,
-        env: process.env,
-        stdio: 'inherit',
-        detached,
-      });
-    } catch (error) {
-      resolve({ file, code: 1, error });
-      return;
-    }
-
+    const child = spawn(process.execPath, [vitestCli, 'run', ...files], {
+      cwd: root,
+      env: process.env,
+      stdio: 'inherit',
+      detached,
+    });
     const killGroup = (signal) => {
       if (!child.pid) return;
       try {
         process.kill(detached ? -child.pid : child.pid, signal);
-      } catch {}
+      } catch (error) {
+        console.error(`Could not send ${signal} to test batch ${batchNumber}:`, error);
+      }
     };
     const timeout = setTimeout(() => {
       timedOut = true;
-      console.error(`\nTimed out after ${fileTimeoutMs}ms: ${file}`);
+      console.error(`\nBatch ${batchNumber}/${totalBatches} timed out after ${batchTimeoutMs}ms.`);
       killGroup('SIGTERM');
       killTimer = setTimeout(() => killGroup('SIGKILL'), 5000);
-    }, fileTimeoutMs);
+    }, batchTimeoutMs);
 
     child.once('error', (error) => {
       clearTimeout(timeout);
       if (killTimer) clearTimeout(killTimer);
-      resolve({ file, code: 1, error });
+      resolve({ code: 1, error, timedOut });
     });
     child.once('exit', (code, signal) => {
       clearTimeout(timeout);
       if (killTimer) clearTimeout(killTimer);
-      resolve({ file, code: timedOut ? 124 : (code ?? 1), signal, timedOut });
+      resolve({ code: timedOut ? 124 : (code ?? 1), signal, timedOut });
     });
   });
 }
@@ -81,16 +77,18 @@ if (!selected.length) {
   process.exit(2);
 }
 
-console.log(`CI shard ${shard}/${total}: ${selected.length}/${all.length} files; one fresh Vitest process per file.`);
+const batches = [];
+for (let i = 0; i < selected.length; i += batchSize) batches.push(selected.slice(i, i + batchSize));
+console.log(`CI shard ${shard}/${total}: ${selected.length}/${all.length} test files in ${batches.length} fresh-process batches of up to ${batchSize}.`);
 let failures = 0;
-for (let index = 0; index < selected.length; index += 1) {
-  const file = selected[index];
-  console.log(`\n--- [${index + 1}/${selected.length}] ${file} ---`);
-  const result = await runFile(file);
+for (let index = 0; index < batches.length; index += 1) {
+  const batch = batches[index];
+  console.log(`\n--- Batch ${index + 1}/${batches.length}: ${batch.join(', ')} ---`);
+  const result = await runBatch(batch, index + 1, batches.length);
   if (result.code !== 0) {
     failures += 1;
-    console.error(`FAILED: ${file} (status=${result.code}, signal=${result.signal ?? 'none'}).`, result.error ?? '');
+    console.error(`FAILED batch ${index + 1}/${batches.length} (status=${result.code}, signal=${result.signal ?? 'none'}).`, result.error ?? '');
   }
 }
-console.log(`\nShard ${shard}/${total}: ${selected.length} files, ${failures} failed.`);
+console.log(`\nShard ${shard}/${total}: ${selected.length} files, ${batches.length} batches, ${failures} failed.`);
 process.exitCode = failures ? 1 : 0;
