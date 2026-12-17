@@ -296,7 +296,7 @@ describe('SaaS mode', () => {
     expect(user.role).toBe('member');
     expect(JSON.parse(user.locations)).toEqual([locId]);
     const invite = mails.find((m) => m.to === 'mia@muster.de')!;
-    expect(invite.subject).toContain('Passwort');
+    expect(invite.subject).toContain('defina sua senha');
     expect(invite.text).toMatch(/http:\/\/localhost\/invite\/[A-Za-z0-9_-]+/);
 
     // A retried webhook does nothing twice.
