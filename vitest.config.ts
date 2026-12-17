@@ -4,8 +4,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     testTimeout: 20000,
-    // SQLite integration tests need process isolation. CI runs small batches
-    // in fresh Vitest processes to limit long-lived fork teardown failures.
+    // SQLite integration tests need process isolation. CI uses tiny fresh-process
+    // batches and splits any failed batch to isolate long-lived fork failures.
     pool: 'forks',
     isolate: true,
     maxWorkers: 1,

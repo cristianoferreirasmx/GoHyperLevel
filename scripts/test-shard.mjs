@@ -9,8 +9,8 @@ const [shardArg = '1/1'] = process.argv.slice(2);
 const [shardText, totalText] = shardArg.split('/');
 const shard = Number(shardText);
 const total = Number(totalText);
-const batchSize = 5;
-const batchTimeoutMs = 120_000;
+const batchSize = 2;
+const batchTimeoutMs = 180_000;
 
 if (!existsSync(testRoot) || !existsSync(vitestCli)) {
   console.error('Test runner could not find tests/ or node_modules/vitest/vitest.mjs.');
@@ -31,8 +31,9 @@ function collect(dir) {
   });
 }
 
-function runBatch(files, batchNumber, totalBatches) {
+function runBatch(files, label) {
   return new Promise((resolve) => {
+    let settled = false;
     let timedOut = false;
     let killTimer;
     const detached = process.platform !== 'win32';
@@ -42,31 +43,33 @@ function runBatch(files, batchNumber, totalBatches) {
       stdio: 'inherit',
       detached,
     });
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if (killTimer) clearTimeout(killTimer);
+      resolve(result);
+    };
     const killGroup = (signal) => {
       if (!child.pid) return;
       try {
         process.kill(detached ? -child.pid : child.pid, signal);
       } catch (error) {
-        console.error(`Could not send ${signal} to test batch ${batchNumber}:`, error);
+        console.error(`Could not send ${signal} to ${label}:`, error);
       }
     };
     const timeout = setTimeout(() => {
       timedOut = true;
-      console.error(`\nBatch ${batchNumber}/${totalBatches} timed out after ${batchTimeoutMs}ms.`);
+      console.error(`\n${label} timed out after ${batchTimeoutMs}ms; terminating its process group.`);
       killGroup('SIGTERM');
-      killTimer = setTimeout(() => killGroup('SIGKILL'), 5000);
+      killTimer = setTimeout(() => {
+        killGroup('SIGKILL');
+        setTimeout(() => finish({ code: 124, timedOut: true, signal: 'SIGKILL' }), 10_000);
+      }, 5000);
     }, batchTimeoutMs);
 
-    child.once('error', (error) => {
-      clearTimeout(timeout);
-      if (killTimer) clearTimeout(killTimer);
-      resolve({ code: 1, error, timedOut });
-    });
-    child.once('exit', (code, signal) => {
-      clearTimeout(timeout);
-      if (killTimer) clearTimeout(killTimer);
-      resolve({ code: timedOut ? 124 : (code ?? 1), signal, timedOut });
-    });
+    child.once('error', (error) => finish({ code: 1, error, timedOut }));
+    child.once('exit', (code, signal) => finish({ code: timedOut ? 124 : (code ?? 1), signal, timedOut }));
   });
 }
 
@@ -77,18 +80,29 @@ if (!selected.length) {
   process.exit(2);
 }
 
-const batches = [];
-for (let i = 0; i < selected.length; i += batchSize) batches.push(selected.slice(i, i + batchSize));
-console.log(`CI shard ${shard}/${total}: ${selected.length}/${all.length} test files in ${batches.length} fresh-process batches of up to ${batchSize}.`);
-let failures = 0;
-for (let index = 0; index < batches.length; index += 1) {
-  const batch = batches[index];
-  console.log(`\n--- Batch ${index + 1}/${batches.length}: ${batch.join(', ')} ---`);
-  const result = await runBatch(batch, index + 1, batches.length);
-  if (result.code !== 0) {
-    failures += 1;
-    console.error(`FAILED batch ${index + 1}/${batches.length} (status=${result.code}, signal=${result.signal ?? 'none'}).`, result.error ?? '');
+const initialBatches = [];
+for (let i = 0; i < selected.length; i += batchSize) initialBatches.push(selected.slice(i, i + batchSize));
+console.log(`CI shard ${shard}/${total}: ${selected.length}/${all.length} test files in ${initialBatches.length} bounded batches of up to ${batchSize}; failed batches are split to isolate the file.`);
+
+const failures = [];
+async function runIsolated(files, label) {
+  console.log(`\n--- ${label}: ${files.join(', ')} ---`);
+  const result = await runBatch(files, label);
+  if (result.code === 0) return;
+  if (files.length === 1) {
+    failures.push(files[0]);
+    console.error(`FAILED individual test file ${files[0]} (status=${result.code}, signal=${result.signal ?? 'none'}).`, result.error ?? '');
+    return;
   }
+  const mid = Math.ceil(files.length / 2);
+  console.error(`\n${label} failed (status=${result.code}); isolating the two halves to identify the culprit.`);
+  await runIsolated(files.slice(0, mid), `${label}.A`);
+  await runIsolated(files.slice(mid), `${label}.B`);
 }
-console.log(`\nShard ${shard}/${total}: ${selected.length} files, ${batches.length} batches, ${failures} failed.`);
-process.exitCode = failures ? 1 : 0;
+
+for (let index = 0; index < initialBatches.length; index += 1) {
+  await runIsolated(initialBatches[index], `Batch ${index + 1}/${initialBatches.length}`);
+}
+console.log(`\nShard ${shard}/${total}: ${selected.length} files; ${failures.length} individual file(s) failed.`);
+if (failures.length) console.error('Failed files:', failures.join(', '));
+process.exitCode = failures.length ? 1 : 0;

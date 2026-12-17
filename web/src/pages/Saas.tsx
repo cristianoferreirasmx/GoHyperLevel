@@ -67,7 +67,7 @@ function Overview({ goSettings }: { goSettings: () => void }) {
     <>
       {!x.stripe_connected && (
         <div className="notice-warn">
-          O Stripe da agência ainda não está conectado. Os planos só podem ser atribuídos manualmente.{' '}
+          Stripe da agência não conectado: atribua planos manualmente.{' '}
           <a href="#" onClick={(e) => (e.preventDefault(), goSettings())}>
             Jetzt einrichten
           </a>
@@ -284,7 +284,7 @@ function Plans({ settings }: { settings: any }) {
     <>
       <div className="actions" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <p className="muted" style={{ margin: 0 }}>
-          Os planos definem quais recursos cada conta de cliente pode acessar e seus limites de uso. Os preços são sincronizados como produto e preços na sua conta Stripe.
+          Planos definem recursos e limites de cada cliente; preços são sincronizados com sua conta Stripe.
         </p>
         <button className="btn" onClick={() => setEdit({})}>
           + Novo plano
@@ -428,10 +428,10 @@ function AccountEditor({ row, plans, onClose, onSaved }: { row: any; plans: any[
         <>
           <div className="actions" style={{ margin: '4px 0 10px' }}>
             <label className="check">
-              <input type="radio" checked={f.mode === 'manual'} onChange={() => setF({ ...f, mode: 'manual' })} /> Atribuir manualmente (sem Stripe)
+              <input type="radio" checked={f.mode === 'manual'} onChange={() => setF({ ...f, mode: 'manual' })} /> Atribuir plano manual
             </label>
             <label className="check">
-              <input type="radio" checked={f.mode === 'stripe'} onChange={() => setF({ ...f, mode: 'stripe' })} /> Enviar link de pagamento do Stripe ao cliente
+              <input type="radio" checked={f.mode === 'stripe'} onChange={() => setF({ ...f, mode: 'stripe' })} /> Enviar link Stripe ao cliente
             </label>
           </div>
           {f.mode === 'manual' ? (
@@ -619,7 +619,7 @@ function Settings({ data, onChange }: { data: any; onChange: (s: any) => void })
           <Icon name="card" /> Agentur-Stripe {data.connected ? <Badge tone="green">conectado</Badge> : <Badge>não conectado</Badge>} {data.connected && <Badge tone={data.live ? 'blue' : 'yellow'}>{data.live ? 'Live' : 'Modo de teste'}</Badge>}
         </h2>
         <p className="muted" style={{ marginTop: 0 }}>
-          Sua conta Stripe para cobrar as assinaturas dos clientes — separada da conta Stripe que cada subconta eventualmente usa para suas próprias cobranças.
+          Conta Stripe da agência para assinaturas, separada da conta usada pelo cliente para cobranças próprias.
         </p>
         {data.account && (
           <p>

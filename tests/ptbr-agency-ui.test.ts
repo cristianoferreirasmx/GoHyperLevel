@@ -11,7 +11,7 @@ describe('POLCRM IA Brazilian Portuguese sales UI', () => {
     expect(agency).toContain('Nome da empresa *');
     expect(agency).toContain('America/Sao_Paulo');
     expect(agency).not.toContain('Neuer Kunde');
-    expect(saas).toContain('Atribuir manualmente (sem Stripe)');
+    expect(saas).toContain('Atribuir plano manual');
     expect(saas).toContain('Plano');
     expect(saas).not.toContain('Ohne Stripe vergeben');
     expect(billing).toContain('Seu plano');

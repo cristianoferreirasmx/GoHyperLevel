@@ -169,7 +169,7 @@ export function SubscriptionSettings() {
           {a.portal ? (
             <>
               <button className="btn" onClick={openPortal}>
-                <Icon name="card" /> Gerenciar pagamentos e faturas
+                <Icon name="card" /> Gerenciar cobranças
               </button>
               {a.cancel_at_period_end ? (
                 <button className="btn secondary" onClick={() => act(() => api.post('/api/saas/account/cancel', { undo: true }), 'Assinatura mantida').then((r) => r && refresh())}>
@@ -185,7 +185,7 @@ export function SubscriptionSettings() {
             </>
           ) : (
             <p className="muted small" style={{ margin: 0 }}>
-              Dúvidas sobre o plano ou a fatura? {a.support_email ? <a href={`mailto:${a.support_email}`}>{a.support_email}</a> : 'Entre em contato com sua agência.'}
+              Dúvidas sobre plano ou fatura? {a.support_email ? <a href={`mailto:${a.support_email}`}>{a.support_email}</a> : 'Entre em contato com sua agência.'}
             </p>
           )}
         </div>
