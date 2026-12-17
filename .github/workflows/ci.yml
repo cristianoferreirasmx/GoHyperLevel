@@ -47,13 +47,13 @@ jobs:
         run: npm run oss:check
 
   tests:
-    name: Tests (shard ${{ matrix.shard }}/8)
+    name: Tests (shard ${{ matrix.shard }}/12)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,7 +62,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Run isolated Vitest shard
-        run: npm test -- --shard=${{ matrix.shard }}/8
+        run: npm test -- --shard=${{ matrix.shard }}/12
 
   docker:
     name: Docker image builds

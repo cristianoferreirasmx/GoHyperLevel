@@ -12,6 +12,13 @@ import type { Tour } from './types';
 
 export type HandbookLang = 'de' | 'en';
 
+/** The source tutorials are German and the existing companion translation is English.
+ * Until a Brazilian Portuguese catalog exists, Portuguese must use the English companion,
+ * never silently show German to POLCRM IA customers. */
+export function academyContentLanguage(locale: string): HandbookLang {
+  return locale === 'de' ? 'de' : 'en';
+}
+
 const SECTIONS: Record<string, string> = {
   agency: 'Agentur',
   dashboard: 'Dashboard',
