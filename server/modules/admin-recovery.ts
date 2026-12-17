@@ -8,7 +8,7 @@ const attempts = new Map<string, { count: number; until: number }>();
 /**
  * One-time, environment-gated recovery for a self-hosted agency admin.
  * It is inert unless PGHL_ADMIN_RECOVERY_TOKEN (32+ chars) is explicitly configured.
- * The token is only accepted once, expires 30 minutes after the service starts, and is never
+ * The token is only accepted once, expires 30 minutes after the latest service start, and is never
  * written in plaintext to the database or returned by an API.
  */
 export const adminRecoveryModule: Module = {
@@ -31,11 +31,16 @@ export const adminRecoveryModule: Module = {
     const configuredToken = String(process.env.PGHL_ADMIN_RECOVERY_TOKEN ?? '').trim();
     const configuredHash = configuredToken.length >= 32 ? sha256(configuredToken) : '';
     if (configuredHash) {
+      const issuedAt = now();
+      const expiresAt = new Date(Date.now() + TOKEN_TTL_MS).toISOString();
       db.run(
-        'INSERT OR IGNORE INTO admin_recovery_tokens (token_hash, created_at, expires_at) VALUES (?, ?, ?)',
+        `INSERT INTO admin_recovery_tokens (token_hash, created_at, expires_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(token_hash) DO UPDATE SET expires_at = excluded.expires_at
+         WHERE admin_recovery_tokens.used_at IS NULL`,
         configuredHash,
-        now(),
-        new Date(Date.now() + TOKEN_TTL_MS).toISOString(),
+        issuedAt,
+        expiresAt,
       );
     }
 
