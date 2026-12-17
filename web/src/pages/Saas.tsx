@@ -170,6 +170,7 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
   const [f, setF] = useState<any>(() => ({
     name: plan?.name ?? '',
     description: plan?.description ?? '',
+    currency: plan?.currency ?? 'BRL',
     price_month: euros(plan?.price_month_cents ?? 0),
     price_year: euros(plan?.price_year_cents ?? 0),
     trial_days: String(plan?.trial_days ?? 14),
@@ -183,6 +184,7 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
     markup_percent: plan?.markup_percent ?? '',
   }));
   const [busy, setBusy] = useState(false);
+  const currencyCode = f.currency || 'BRL';
   const save = async () => {
     setBusy(true);
     const body = { ...f, trial_days: Number(f.trial_days || 0), sort: Number(f.sort || 0), markup_percent: f.markup_percent === '' ? null : Number(f.markup_percent) };
@@ -206,20 +208,23 @@ function PlanEditor({ plan, settings, onClose, onSaved }: { plan?: any; settings
         </button>
       }
     >
-      <Field label="Name *">
-        <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="z. B. Starter" />
+      <Field label="Nome *">
+        <Input value={f.name} onChange={(v) => setF({ ...f, name: v })} autoFocus placeholder="Ex.: Inicial" />
       </Field>
-      <Field label="Beschreibung" hint="Steht auf der Anmeldeseite unter dem Preis">
+      <Field label="Descrição" hint="Aparece na página de cadastro abaixo do preço">
         <Textarea value={f.description} onChange={(v) => setF({ ...f, description: v })} rows={2} />
       </Field>
+      <Field label="Moeda">
+        <Select value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={[["BRL", "Real brasileiro (BRL)"], ["USD", "Dólar americano (USD)"], ["EUR", "Euro (EUR)"]]} />
+      </Field>
       <div className="grid3">
-        <Field label="Preis pro Monat (€)" hint="leer = kein Monatspreis">
+        <Field label={`Preço por mês (${currencyCode})`} hint="vazio = sem cobrança mensal">
           <Input value={f.price_month} onChange={(v) => setF({ ...f, price_month: v })} inputMode="decimal" placeholder="49" />
         </Field>
-        <Field label="Preis pro Jahr (€)" hint="leer = kein Jahrespreis">
+        <Field label={`Preço por ano (${currencyCode})`} hint="vazio = sem cobrança anual">
           <Input value={f.price_year} onChange={(v) => setF({ ...f, price_year: v })} inputMode="decimal" placeholder="490" />
         </Field>
-        <Field label="Testphase (Tage)" hint="0 = sofort zahlen">
+        <Field label="Período de teste (dias)" hint="0 = cobrança imediata">
           <Input type="number" min={0} max={365} value={f.trial_days} onChange={(v) => setF({ ...f, trial_days: v })} />
         </Field>
       </div>
